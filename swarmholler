@@ -130,13 +130,42 @@ if __name__ == "__main__":
     parser.add_argument(
         "--source-id",
         type=int,
-        help="Disambiguate --manifest with the source_id from --json",
+        help="Disambiguate --get or --manifest with the source_id from --json",
+    )
+    parser.add_argument(
+        "--get",
+        metavar="MD5",
+        help="Download one mapped book via BitTorrent and verify its MD5",
+    )
+    parser.add_argument(
+        "--output-dir",
+        type=Path,
+        help="Destination for --get (default: downloads beside the program)",
+    )
+    parser.add_argument(
+        "--timeout", type=int, default=600, help="Book transfer timeout in seconds"
     )
     args = parser.parse_args()
+    if args.get:
+        if (
+            args.manifest
+            or args.scry
+            or args.open
+            or args.serve
+            or args.terms
+            or args.author
+            or args.title
+        ):
+            parser.error("Use --get separately from search and --manifest")
+        if args.timeout <= 0:
+            parser.error("--timeout must be positive")
+        args.manifest = args.get
+    elif args.output_dir:
+        parser.error("--output-dir requires --get")
     if args.source_id is not None and not args.manifest:
-        parser.error("--source-id needs --manifest")
+        parser.error("--source-id needs --get or --manifest")
     if args.peers and not args.manifest:
-        parser.error("--peers needs --manifest")
+        parser.error("--peers needs --get or --manifest")
     if args.manifest:
         import subprocess
 
@@ -157,6 +186,19 @@ if __name__ == "__main__":
         try:
             btih = hashes.pop()
             path = retrieve(btih, ROOT / "manifests", matches[0]["name"], args.peers)
+            if args.get:
+                from retrieval import download
+
+                if len(matches) != 1:
+                    parser.error("More than one file matched. Specify --source-id.")
+                saved = download(
+                    path,
+                    matches[0],
+                    args.output_dir or ROOT / "downloads",
+                    args.timeout,
+                )
+                print("Verified", saved)
+                raise SystemExit(0)
             for hit in matches:
                 index = locate(path, btih, hit["source_id"])
                 print(

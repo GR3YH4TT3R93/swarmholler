@@ -12,3 +12,6 @@ scry-*.txt
 manifests/
 *.torrent
 gutenberg.sha256
+
+downloads/
+.swarmholler-*/

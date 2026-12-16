@@ -49,3 +49,16 @@ The December 10 inventory matched 5,998,794 records across 126 releases. Supply 
 This CLI option sends search terms to Scry using SCRY_API_KEY or ~/.scry-key. Queries can use account credits. It searches the file-backed portion of books.catalog, up to 100 results per call. Scry results are separate from the local index.
 
 The repository contains code and source checksums. Catalog data, manifests and credentials stay outside version control.
+
+## Retrieve a mapped book
+
+Use this for material you have permission to download. Install aria2 and build the release mapping above. Inspect the catalog results to get the MD5 and positive source ID for the edition you want.
+
+```sh
+./swarmholler --json --title "$TITLE"
+./swarmholler --get "$MD5" --source-id "$SOURCE_ID" --output-dir ./downloads
+```
+
+This contacts a public BitTorrent swarm, which exposes your IP and the release infohash to peers. The client may upload pieces during transfer. It stops seeding on completion. The --peers switch controls discovery of the manifest only. The payload always uses BitTorrent.
+
+The client verifies the manifest infohash and requires a unique numeric file path for the source ID. It requests the selected file, including any overlapping pieces, in temporary storage. The default transfer timeout is 600 seconds. Set --timeout to change it. Only a file matching both the manifest length and catalog MD5 is kept. The output is named by MD5 and extension. Existing files are never replaced. This checks consistency with the catalog and does not establish authorship or file safety. Incomplete transfers are discarded. Availability depends on active peers.
