@@ -42,7 +42,7 @@ class Routing(unittest.TestCase):
             self.assertNotIn("md5", rows[0])
 
     def test_id_boundaries(self):
-        with patch.object(releases, "ref", side_effect=lambda name: {"name": name}):
+        with patch.object(releases, "ref", side_effect=lambda key: {"name": key[1]}):
             for family, key, name in [
                 ("fiction", 999, "f_0.torrent"),
                 ("nonfiction", 999, "r_000.torrent"),
@@ -102,3 +102,37 @@ class Routing(unittest.TestCase):
             self.assertTrue(row["match_hash"])
             hit["torrent_paths"][0]["file_level2"] = "packed.pdf"
             self.assertFalse(list(releases.native_releases(hit)))
+
+    def test_overlapping_libgen_names(self):
+        import json
+
+        with TemporaryDirectory() as folder:
+            name = "f_2535000.torrent"
+            inventory = Path(folder) / "inventory.json"
+            inventory.write_text(
+                json.dumps(
+                    [
+                        dict(
+                            btih=c * 40,
+                            display_name=name,
+                            group_name=g,
+                            url="https://example.org/torrents/external/"
+                            + g
+                            + "/"
+                            + name,
+                        )
+                        for c, g in [("a", "libgen_li_fic"), ("b", "libgen_rs_fic")]
+                    ]
+                )
+            )
+            with patch.object(releases, "INVENTORY", inventory):
+                self.assertIsNone(releases.ref(name))
+                self.assertEqual(
+                    releases.libgen_release(dict(source_id="libgenrs:fiction:2535001"))[
+                        "btih"
+                    ],
+                    "b" * 40,
+                )
+                self.assertEqual(
+                    releases.ref("external/libgen_li_fic/" + name)["btih"], "a" * 40
+                )

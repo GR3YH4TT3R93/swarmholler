@@ -101,7 +101,12 @@ def inventory(path):
         h = r["btih"].lower()
         if not re.fullmatch("[0-9a-f]{40}", h):
             raise ValueError("Bad inventory infohash")
-        for key in (r["display_name"], h + ".torrent"):
+        for key in (
+            r["display_name"],
+            h + ".torrent",
+            r["url"].split("/torrents/")[-1],
+            (r["group_name"], r["display_name"]),
+        ):
             ref = (h, r["display_name"], r["group_name"], r["url"])
             if mapping.setdefault(key, ref) != ref:
                 mapping[key] = None

@@ -37,7 +37,8 @@ def libgen_release(hit):
         return None
     start = int(match[2]) // 1000 * 1000
     name = f"f_{start}.torrent" if match[1] == "fiction" else f"r_{start:03d}.torrent"
-    release = ref(name)
+    group = "libgen_rs_fic" if match[1] == "fiction" else "libgen_rs_non_fic"
+    release = ref((group, name))
     if not release:
         return None
     return dict(hit, **release, match_hash=True)
@@ -47,7 +48,7 @@ def native_releases(hit):
     for i, record in enumerate(hit.get("torrent_paths", [])):
         path = record.get("torrent_path")
         name = Path(path).name if isinstance(path, str) else ""
-        release = ref(name)
+        release = ref(path) or ref(name)
         if not release or record.get("file_level2"):
             continue
         filename = record.get("file_level1")
@@ -71,7 +72,7 @@ def cached_manifest(hit, peers=False):
     target = CACHE / (hit["btih"] + ".torrent")
     if target.is_file():
         return target
-    release = ref(name)
+    release = ref(hit["btih"] + ".torrent")
     if not peers and release and release["btih"] == hit["btih"]:
         CACHE.mkdir(exist_ok=True)
         fetch(release, target, "20261210000000")
