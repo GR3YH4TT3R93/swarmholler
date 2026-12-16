@@ -8,6 +8,7 @@ from pathlib import Path
 
 import aa_dois
 import federation
+import mirror_manifests
 import native_aa
 import scimag
 
@@ -62,6 +63,7 @@ def report():
         data["native"] = sum(shards.values())
     return dict(
         catalogs=data,
+        manifests=mirror_manifests.status(),
         progress=[row for row in progress() if row[0] not in shards],
         shards=shards,
         scimag=scimag.status()["count"],

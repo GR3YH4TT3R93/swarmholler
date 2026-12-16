@@ -299,6 +299,21 @@
                   ? value.toLocaleString() + " rows imported so far"
                   : step),
           );
+        if (data.manifests) {
+          const { verified, total, active, active_total } = data.manifests;
+          add(
+            output,
+            "p",
+            verified.toLocaleString() +
+              " of " +
+              total.toLocaleString() +
+              " torrent manifests cached and indexed · " +
+              active.toLocaleString() +
+              " of " +
+              active_total.toLocaleString() +
+              " current releases in this snapshot",
+          );
+        }
         for (const [key, n] of Object.entries(data.catalogs))
           add(
             output,

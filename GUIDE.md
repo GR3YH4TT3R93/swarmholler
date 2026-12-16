@@ -74,6 +74,12 @@ The last command starts the full run. It alternates between 12 journal and 12 ge
 
 Record totals overlap. They count source records rather than distinct works. For SciMag, a 96-bit DOI fingerprint locates a candidate in the older index. Native shards can add more links. The downloader checks the selected PDF against the full catalog MD5.
 
+### Mirror the manifest inventory
+
+After `python3 aa_sync.py bootstrap`, run `python3 mirror_manifests.py` to collect all 25,505 torrent manifests listed in the December snapshot. This includes metadata releases and 119 obsolete releases. The files total about 21.6 GB before filesystem and database overhead. The collector pauses below 24 GiB of free space. Allow extra room if you are importing the search indexes at the same time.
+
+This can take a day or more. The collector asks Wayback for metadata only, checks each infohash with aria2c, and indexes MD5 filenames for offline lookup. It limits concurrency to two requests, spaces out new requests and honors server backoff. Some replays may be missing. Rerun the same command to resume. Check `python3 mirror_manifests.py --status` or **Local index coverage** for verified counts. A cached manifest says nothing about peer availability.
+
 ## Save a file
 
 Use the browser’s save buttons or supply exact IDs from JSON results. Use files you have permission to download. By default files go in the downloads folder beside the program. Set --output-dir for a different location.
