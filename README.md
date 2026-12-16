@@ -1,12 +1,8 @@
 # Swarmholler
 
-I used Anna’s Archive for pretty much everything. When the site went away, I wanted to know how much of the library I could keep on a laptop.
+Swarmholler is a local search engine for books and papers. It builds SQLite indexes from Anna’s Archive database dumps and other catalogs. You can search them offline from a browser or terminal.
 
-It turns out **11.86 million book records fit in a 1.71 GiB SQLite file**.
-
-Swarmholler lets you search books and papers offline. When it can match an edition to a file, it can fetch a copy from a public host or a BitTorrent swarm. The browser and the CLI use the same local indexes. Local search needs no account.
-
-This is an independent project. It has no affiliation with Anna’s Archive.
+When you pick a file, Swarmholler can look up which torrent contains it, fetch the pieces it needs, and check the result against the catalog hash. For papers with a DOI, it can also look for an open-access PDF via OpenAlex.
 
 ## Try it
 
@@ -20,7 +16,7 @@ cd swarmholler
 
 That asks OpenAlex where to find the [corner.py paper](https://doi.org/10.21105/joss.00024) and saves a PDF in `downloads/`.
 
-For the 1.71 GiB catalog, allow about 11 GiB free during the build. This downloads about 4.5 GB of metadata over HTTPS. No book files come with it.
+To try offline search, build the starter catalog. Our first build put 11.86 million records in a 1.71 GiB SQLite file. Allow about 11 GiB free during the build, including 4.5 GB of metadata downloaded over HTTPS.
 
 ```sh
 python3 -m venv .venv
@@ -56,3 +52,5 @@ A catalog hit can outlive every seed. The hash tells you whether you got the exp
 Open **Local index coverage** in the browser or run `python3 inventory.py` to see what’s actually on your machine. The collections overlap. Adding up their row counts will give you an impressively wrong answer.
 
 BitTorrent peers can see your IP and the release you’re fetching. This applies to metadata torrents too. Use files you have permission to download.
+
+Swarmholler is an independent project unaffiliated with Anna’s Archive.
