@@ -80,6 +80,16 @@ After `python3 aa_sync.py bootstrap`, run `python3 mirror_manifests.py` to colle
 
 This can take a day or more. The collector asks Wayback for metadata only, checks each infohash with aria2c, and indexes MD5 filenames for offline lookup. It limits concurrency to two requests, spaces out new requests and honors server backoff. Some replays may be missing. Rerun the same command to resume. Check `python3 mirror_manifests.py --status` or **Local index coverage** for verified counts. A cached manifest says nothing about peer availability.
 
+If you have the July 14, 2025 [annas-torrents bundle](https://github.com/milahu/annas-torrents/tree/main/release), import its `torrents.tar.xz` first to save requests. This optional path uses Python 3.12 with libtorrent as a local parser. It checks the [published SHA-256](https://github.com/milahu/annas-torrents/blob/main/torrents.tar.xz.hashes), streams the tar archive and keeps only manifests whose v1 infohash appears in the December inventory. Archive paths and scripts are ignored.
+
+```sh
+python3 aa_sync.py bootstrap
+python3.12 -m venv .venv-bundle
+.venv-bundle/bin/python -m pip install libtorrent==2.0.11
+.venv-bundle/bin/python import_bundle.py /path/to/torrents.tar.xz
+python3 mirror_manifests.py
+```
+
 ## Save a file
 
 Use the browser’s save buttons or supply exact IDs from JSON results. Use files you have permission to download. By default files go in the downloads folder beside the program. Set --output-dir for a different location.
