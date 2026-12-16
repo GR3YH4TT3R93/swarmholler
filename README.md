@@ -1,106 +1,58 @@
 # Swarmholler
 
-Search books and papers across local catalogs, check copies against a torrent inventory, and save individual files. Swarmholler is an independent project. It has no affiliation with Anna’s Archive.
+I used Anna’s Archive for pretty much everything. When the site went away, I wanted to know how much of the library I could keep on a laptop.
+
+It turns out **11.86 million book records fit in a 1.71 GiB SQLite file**.
+
+Swarmholler lets you search books and papers offline. When it can match an edition to a file, it can fetch a copy from a public host or a BitTorrent swarm. The browser and the CLI use the same local indexes. Local search needs no account.
+
+This is an independent project. It has no affiliation with Anna’s Archive.
+
+## Try it
+
+On macOS or Linux you’ll need Python 3.11+ with SQLite FTS5 and curl. You can fetch an open-access paper before building any indexes.
 
 ```sh
-./swarmholler --open
-./swarmholler --author 'Le Guin' --title darkness
-./swarmholler --catalog arxiv '1706.03762'
-./swarmholler --json '10.1136/bmj.b5066'
-python3 inventory.py
+git clone https://github.com/emberian/swarmholler.git
+cd swarmholler
+./swarmholler --doi 10.21105/joss.00024
 ```
 
-The browser and CLI use the same local indexes. On macOS, double-click **Swarmholler.command**. The server listens on loopback and stops with Ctrl-C. **All local** interleaves results from installed indexes and groups identical file hashes. All words must match. Use a trailing star for a prefix, such as `cryptograph*`. Search is word-based, so text without word boundaries may need a prefix from the start of a token.
+That asks OpenAlex where to find the [corner.py paper](https://doi.org/10.21105/joss.00024) and saves a PDF in `downloads/`.
 
-**Anna’s via Scry** is an optional online search across file, journal and metadata-only records. It sends terms to Scry only when you submit an online search. Lookups can use account credits. The other catalog buttons work offline. Files and peer availability can change after a snapshot.
-
-## Start with one catalog
-
-Use Python 3.11+ with SQLite FTS5, curl and a POSIX environment. The optional Parquet imports require DuckDB. aria2 provides manifest inspection and BitTorrent transfers. The project includes source pins and code. Build whichever catalogs you want.
+For the 1.71 GiB catalog, allow about 11 GiB free during the build. This downloads about 4.5 GB of metadata over HTTPS. No book files come with it.
 
 ```sh
 python3 -m venv .venv
-.venv/bin/python -m pip install duckdb==2.0.1 orjson isal
+.venv/bin/python -m pip install duckdb==2.0.1
 .venv/bin/python fetch.py
 .venv/bin/python build.py
+./swarmholler --author 'Le Guin' --title darkness
 ./swarmholler --open
 ```
 
-This first example checks 18 Parquet files against their SHA-256 hashes and combines [Z-Library records through August 2022](https://huggingface.co/datasets/P1ayer-1/annas-archive-index) with the [current Project Gutenberg text catalog](https://www.gutenberg.org/cache/epub/feeds/pg_catalog.csv.gz). Allow 11 GiB free for the build. The first build produced 11,861,671 records and a 1.71 GiB database. Retain the Parquet inputs for release mapping. Build updates in a fresh directory.
+At this point you can unplug the network and keep searching. The starter catalog combines a [Z-Library snapshot through August 2022](https://huggingface.co/datasets/P1ayer-1/annas-archive-index) with Project Gutenberg. DuckDB reads the Parquet files during import. SQLite FTS5 handles search.
 
-For online search alone, set SCRY_API_KEY or use ~/.scry-key. No local database is needed.
+## Why does a 200 kB paper need a 639 MB download?
 
-```sh
-./swarmholler --scry '9780262033848'
-./swarmholler --scry --family journals '10.1145/359340.359342'
-./swarmholler --scry --family files --content-type musical_score Beethoven
-./swarmholler --scry --family metadata --title 'Invisible Cities'
-```
+Take [this BMJ paper about swallowed coins](https://doi.org/10.1136/bmj.b5066). The [SciMag index](GUIDE.md#other-indexes) maps its DOI to record 44,768,452 and an MD5. The PDF is 200,751 bytes. It lives in `libgen.scimag44768000-44768999.zip`, a 639,239,745-byte ZIP inside a torrent covering 100,000 paper IDs.
 
-The February 8, 2026 Scry catalog includes file-backed records, journal articles, and library metadata from sources including Open Library and WorldCat. It preserves merged identifiers that can disagree. Check the edition, especially for ISBN matches. A file flag reflects the snapshot. Download actions require an independent local mapping, a local copy or an open PDF source. Scry searches return up to 100 rows per family.
+Swarmholler checks the torrent manifest against the archived infohash, requests the one ZIP, then checks the PDFs inside against the expected MD5. It keeps the matching PDF and discards the ZIP. That’s a lot of bandwidth for a paper that fits on a floppy.
 
-## Import the native archive
+Other collections have one file per book. Some use a hash as the filename. Others use a numeric ID. The two LibGen fiction collections share 945 torrent filenames. Each of those names refers to two different torrents. That’s why the [resolver](releases.py) cares which collection a record came from.
 
-These commands use the [December inventory](https://web.archive.org/web/20261210013814id_/https://annas-archive.gl/dyn/torrents.json) and a pinned February 2026 database release. The bootstrap command verifies the inventory, metadata manifest and infohash. The tables command fetches five selected compressed database tables, about 1.73 GiB.
+A catalog hit can outlive every seed. The hash tells you whether you got the expected bytes. It can’t make somebody come online.
 
-```sh
-python3 aa_sync.py bootstrap
-python3 aa_sync.py tables
-python3 libgen.py build
-python3 aa_dois.py build
-```
+## How much should I download?
 
-The first import of those tables indexed 7,669,555 LibGen fiction and nonfiction rows and 88,343,818 Sci-Hub DOI entries. One malformed DOI row was skipped. DOI membership alone does not identify a file. To link the Z-Library snapshots to releases, run the following after building the initial catalog.
-
-```sh
-.venv/bin/python map_torrents.py aa-index/torrents.json
-.venv/bin/python zlib3.py build
-python3 zlib3.py map aa-index/native/*/mariadb/*zlib3_files*.dat.gz aa-index/torrents.json
-```
-
-[Z-Library 3](https://huggingface.co/datasets/P1ayer-1/annas-zlib3-index) contributes 2,630,955 records from August 2022 through August 2023. The mapper requires matching IDs and hashes. A reported hash alone is insufficient.
-
-### Expand the local search index
-
-```sh
-.venv/bin/python aa_sync.py journals --limit 1
-.venv/bin/python aa_sync.py status
-.venv/bin/python aa_sync.py all
-```
-
-The full run alternates between 12 journal and 12 general file shards. These total about 260 GB compressed. Allow additional space for the SQLite indexes and working files. The much larger metadata-only family remains available through Scry. The sync keeps the compressed inputs, checks free space, and publishes each search database after a complete gzip read and FTS integrity check. Rerun the command to resume after interruption. Work in a local filesystem supporting hard links. To import an existing export instead, use `python3 native_aa.py import PATH.json.gz`.
-
-### Other indexes
-
-| Command | Coverage |
+| What you want | Where to start |
 |---|---|
-| `python3 scimag.py build` | [April 2017 SciMag metadata](https://doi.org/10.6084/m9.figshare.5231245), 64,195,945 DOI-to-ID and MD5 candidates. Requires xz. The verified input is 5.18 GB and the index is 2.05 GB. |
-| `.venv/bin/python arxiv_index.py build` | [October 2026 arXiv metadata](https://huggingface.co/datasets/librarian-bots/arxiv-metadata-snapshot), 3,224,542 distinct IDs with links to the abstract and PDF. |
-| `python3 papers.py build --mirror PATH` | An existing IACR ePrint mirror. Expects the latest .git/eprint/YYYY-MM-DD/live.jsonl or an explicit --live PATH with id, title, creators and optional local relative path. |
-| `python3 gather_manifests.py aa-index/torrents.json --limit 18` | Fetch and verify a batch of archived manifests, then index their MD5 filenames. |
-| `python3 archive_map.py import aa-index/torrents.json DIRECTORY` | Index locally held manifests that match the inventory. |
+| Search Anna’s February 2026 snapshot without building an index | [Optional online search via Scry](GUIDE.md#search-the-hosted-snapshot). Requires a key and sends your query to Scry. |
+| Add LibGen, Sci-Hub DOI lookups and book-to-torrent mappings | [Selected tables from Anna’s export](GUIDE.md#import-annas-archive-metadata), about 1.73 GiB compressed |
+| Search the original book and journal indexes locally | [Import one shard at a time](GUIDE.md#expand-the-local-search-index). The 24 compressed shards take about 260 GB. Leave room for the SQLite indexes too. |
+| Add arXiv, IACR ePrint or SciMag | [Other indexes](GUIDE.md#other-indexes) |
+| Inspect a manifest or retrieve a file | [Download commands and privacy notes](GUIDE.md#save-a-file) |
 
-Record totals overlap. They count source records rather than distinct works. For SciMag, a 96-bit DOI fingerprint locates a candidate in the older index. Native shards can add more links. The downloader checks the selected PDF against the full catalog MD5.
+Open **Local index coverage** in the browser or run `python3 inventory.py` to see what’s actually on your machine. The collections overlap. Adding up their row counts will give you an impressively wrong answer.
 
-## Save a file
-
-Use the browser’s save buttons or supply exact IDs from JSON results. Use files you have permission to download. By default files go in the downloads folder beside the program. Set --output-dir for a different location.
-
-```sh
-./swarmholler --doi 10.21105/joss.00024
-./swarmholler --json --title "$TITLE"
-./swarmholler --manifest "$MD5" --source-id "$SOURCE_ID"
-./swarmholler --get "$MD5" --source-id "$SOURCE_ID"
-./swarmholler --scimag "$DOI"
-```
-
-- **Open PDF** uses HTTPS and OpenAlex open-access locations, with a 64 MiB limit. This discloses the DOI to OpenAlex and requests a copy from its host. It verifies PDF structure and uses pdfinfo when installed.
-- **Manifest** checks the cache and then Wayback. Add --peers for public DHT discovery on a cache miss. If a result has a download_id, use it in place of source_id. The manifest command requests metadata only.
-- **BitTorrent** exposes your IP and release infohash to peers. The client may upload pieces while transferring and stops seeding upon completion. This applies to metadata sync as well. A transfer needs a reachable peer. The --peers flag only affects how the manifest is found.
-- **Single-file retrieval** selects a unique file inside a verified release and downloads the pieces it overlaps. SciMag requires its containing ZIP, which can be hundreds of megabytes. Only a PDF matching the catalog hash is kept. No ZIP member path is used as an output filename.
-
-The default BitTorrent payload timeout is 600 seconds. Change it with --timeout. Incomplete book transfers are discarded and existing output files are preserved. MD5 checks consistency with catalog records. It does not establish authorship or file safety.
-
-## Tests
-
-Run `python3 -m unittest` from the checkout. The local swarm test uses a temporary tracker and an original three-file fixture on loopback. Some tests require aria2c or an installed book catalog.
+BitTorrent peers can see your IP and the release you’re fetching. This applies to metadata torrents too. Use files you have permission to download.
