@@ -124,3 +124,51 @@ class NativeTest(unittest.TestCase):
         with self.assertRaises((ValueError, OSError, EOFError)):
             aa.import_shard(f)
         self.assertEqual(len(list(aa.databases())), 2)
+
+    def test_nested_source_files_require_hash_agreement(self):
+        digest = "e" * 32
+        src = {
+            "source_records": [
+                {
+                    "source_type": "ia_record",
+                    "source_record": {
+                        "requested_key": "md5",
+                        "requested_value": digest,
+                        "aa_ia_file": {
+                            "data_folder": "collection/ia",
+                            "aacid": "ia-file",
+                        },
+                    },
+                },
+                {
+                    "source_type": "aac_upload",
+                    "source_record": {
+                        "md5": digest,
+                        "files": [
+                            {
+                                "aacid": "correct",
+                                "data_folder": "upload",
+                                "metadata": {"md5": digest},
+                            },
+                            {
+                                "aacid": "different",
+                                "data_folder": "upload",
+                                "metadata": {"md5": "f" * 32},
+                            },
+                        ],
+                    },
+                },
+                {
+                    "source_type": "aac_hathi",
+                    "source_record": {
+                        "requested_key": "md5_reported",
+                        "requested_value": digest,
+                        "aac_file": {"aacid": "skip", "data_folder": "hathi"},
+                    },
+                },
+            ]
+        }
+        _, files = aa.source_links(src, bytes.fromhex(digest))
+        self.assertEqual(
+            files, {"ia.torrent": {"ia-file"}, "upload.torrent": {"correct"}}
+        )

@@ -35,7 +35,9 @@ def progress():
         if "Status Legend:" in text:
             text = text.rsplit("Status Legend:", 1)[1]
         steps = re.findall(
-            r"\((\d+)%\) CN:.*?FILE: [^\n]*?/(aarecords[^/\s]+[.]json[.]gz)", text, re.S
+            r"\((\d+)%\) CN:[^\n]*\nFILE: [^\n]*?/(aarecords[^/\s]+[.]json[.]gz)",
+            text,
+            re.S,
         )
         if steps:
             info.append((steps[-1][1], "download", int(steps[-1][0])))

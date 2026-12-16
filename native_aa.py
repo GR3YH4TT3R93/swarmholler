@@ -89,8 +89,29 @@ def source_links(src, rid):
     for row in src.get("source_records") or ():
         kind = row.get("source_type") or ""
         record = row.get("source_record") or {}
-        if (record.get("md5") or "").lower() != digest:
+        identified = record.get("md5") or (
+            record.get("requested_value")
+            if record.get("requested_key") == "md5"
+            else None
+        )
+        if not isinstance(identified, str) or identified.lower() != digest:
             continue
+        # File references are stored in different source-specific shapes.
+        # The parent must match this MD5 and no child may contradict it.
+        children = [record.get(k) for k in ("aac_file", "aa_ia_file", "duxiu_file")]
+        if kind == "aac_upload":
+            children.extend(record.get("files") or [])
+        for child in children:
+            if not isinstance(child, dict):
+                continue
+            folder, aacid = child.get("data_folder"), child.get("aacid")
+            if not folder or not aacid:
+                continue
+            md5 = child.get("md5") or (child.get("metadata") or {}).get("md5")
+            if md5 and str(md5).lower() != digest:
+                continue
+            release = folder.rsplit("/", 1)[-1].removesuffix(".torrent") + ".torrent"
+            files.setdefault(release, set()).add(aacid)
         if kind == "lgli_file":
             number = record.get("scimag_id")
             if number and str(number).isdigit() and 0 < int(number) < 2**63:

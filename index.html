@@ -400,7 +400,11 @@
           : "No matches. Try fewer words or a prefix.";
         for (let r of rows.slice(0, online ? 60 : 40)) {
           let a = add(main, "article", "");
-          add(a, "h2", r.title || "Untitled");
+          const title = (r.title || "Untitled")
+            .replace(/<br\s*\/?>/gi, " ")
+            .replace(/<\/?(?:sub|sup|i|b|em|strong|italic)\s*\/?>/gi, "")
+            .replace(/\s+/g, " ");
+          add(a, "h2", title);
           add(a, "div", r.author || "Unknown author");
           let info = add(a, "section", "");
           add(
@@ -418,7 +422,9 @@
                   ? "File in snapshot"
                   : null,
               typeof r.source_id === "string"
-                ? r.source_id
+                ? r.source_id.startsWith("md5:")
+                  ? "Anna’s Archive"
+                  : r.source_id
                 : r.source_id < 0
                   ? "Gutenberg #" + -r.source_id
                   : "Z-Library #" + r.source_id,
