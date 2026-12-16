@@ -51,11 +51,13 @@ def native_releases(hit):
         if not release or record.get("file_level2"):
             continue
         filename = record.get("file_level1")
-        if not isinstance(filename, str) or not filename:
-            continue
-        yield dict(
-            hit, **release, source_id=f"native:{hit['md5']}:{i}", native_file=filename
-        )
+        source_id = f"native:{hit['md5']}:{i}"
+        if isinstance(filename, str) and filename:
+            yield dict(hit, **release, source_id=source_id, native_file=filename)
+        elif release["group_name"].startswith(("libgen_li_", "libgen_rs_")):
+            # AA often names only a release. Resolve nothing until a unique
+            # filename in the verified manifest matches the record MD5.
+            yield dict(hit, **release, source_id=source_id, match_hash=True)
 
 
 def cached_manifest(hit, peers=False):

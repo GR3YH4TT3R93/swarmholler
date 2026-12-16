@@ -87,3 +87,18 @@ class Routing(unittest.TestCase):
                 "path", actions.save({"mode": "open", "doi": "10.1234/example"}, None)
             )
             fetch.assert_called_once_with("10.1234/example", Path(tmp))
+
+    def test_native_md5_filename_and_packed_release(self):
+        hit = {
+            "md5": "d" * 32,
+            "torrent_paths": [
+                {"torrent_path": "external/libgen_li_comics/c_1133000.torrent"}
+            ],
+        }
+        with patch.object(
+            releases, "ref", return_value={"group_name": "libgen_li_comics"}
+        ):
+            (row,) = releases.native_releases(hit)
+            self.assertTrue(row["match_hash"])
+            hit["torrent_paths"][0]["file_level2"] = "packed.pdf"
+            self.assertFalse(list(releases.native_releases(hit)))

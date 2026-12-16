@@ -20,13 +20,6 @@ def verify(path, btih):
     return output
 
 
-def locate(path, btih, source_id):
-    output = verify(path, btih)
-    pattern = rb"^\s*([0-9]+)\|\./[^\r\n]*/" + str(source_id).encode() + rb"$"
-    matches = re.findall(pattern, output, re.M)
-    return int(matches[0]) if len(matches) == 1 else None
-
-
 def retrieve(btih, folder, name, peers=False):
     if not re.fullmatch("[a-f0-9]{40}", btih):
         raise ValueError("Invalid infohash")

@@ -108,3 +108,19 @@ class NativeTest(unittest.TestCase):
         self.assertEqual(
             [t["file_level1"] for t in row["torrent_paths"]], ["chosen", ""]
         )
+
+    def test_independent_shards(self):
+        for idx in range(2):
+            f = self.root / f"aarecords_journals__{idx}.json.gz"
+            self.sample["_id"] = "md5:" + str(idx) * 32
+            f.write_bytes(gzip.compress(json.dumps(self.sample).encode() + b"\n"))
+            self.assertEqual(aa.import_shard(f), 1)
+        self.assertEqual(len(aa.search("Algebra")), 2)
+        self.assertEqual(aa.search("Algebra", offset=1, limit=1)[0]["md5"], "1" * 32)
+        self.assertEqual(len(aa.search("10.1234/alt")), 2)
+        self.assertEqual(len(aa.search("0" * 32)), 1)
+        f = self.root / "aarecords_journals__2.json.gz"
+        f.write_bytes(b"broken")
+        with self.assertRaises((ValueError, OSError, EOFError)):
+            aa.import_shard(f)
+        self.assertEqual(len(list(aa.databases())), 2)
