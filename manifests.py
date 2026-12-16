@@ -36,10 +36,18 @@ def retrieve(btih, folder, name, peers=False):
         return result
     with tempfile.TemporaryDirectory(dir=folder) as temp:
         if not peers:
-            if not re.fullmatch(r"pilimi-zlib2?-[0-9]+-[0-9]+[.]torrent", name):
+            if re.fullmatch(r"pilimi-zlib2?-[0-9]+-[0-9]+[.]torrent", name):
+                group = "zlib"
+            elif re.fullmatch(
+                r"annas_archive_data__aacid__[a-z0-9_T-]+[.]torrent", name
+            ):
+                group = "annas_archive_data__aacid"
+            else:
                 raise ValueError("Unknown archive filename")
             url = (
-                "https://web.archive.org/web/20261210000000id_/https://annas-archive.gl/dyn/small_file/torrents/managed_by_aa/zlib/"
+                "https://web.archive.org/web/20261210000000id_/https://annas-archive.gl/dyn/small_file/torrents/managed_by_aa/"
+                + group
+                + "/"
                 + name
             )
             subprocess.run(

@@ -2,11 +2,19 @@ import json
 import subprocess
 import unittest
 import urllib.request as http
+from pathlib import Path
 
 
+@unittest.skipUnless(
+    Path("swarmholler.db").exists(), "Build the book catalog for integration tests"
+)
 class Catalog(unittest.TestCase):
     def query(self, *args):
-        return json.loads(subprocess.check_output(["./swarmholler", "--json", *args]))
+        return json.loads(
+            subprocess.check_output(
+                ["./swarmholler", "--json", "--catalog", "books", *args]
+            )
+        )
 
     def test_fields_and_hash(self):
         hits = self.query("-a", "Le Guin", "-t", "darkness")

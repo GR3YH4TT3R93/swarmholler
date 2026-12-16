@@ -49,6 +49,7 @@
       gap: 10px;
       padding: 30px 0 10px;
     }
+    select,
     input,
     button {
       height: 46px;
@@ -121,21 +122,88 @@
         grid-column: span 2;
       }
     }
+    #catalogs {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-top: 24px;
+    }
+    #catalogs button {
+      font-size: 15px;
+      height: 38px;
+      border-radius: 20px;
+      padding: 0 18px;
+    }
+    #catalogs button[aria-pressed="true"] {
+      background: #194e42;
+      color: white;
+      border-color: #194e42;
+    }
+    article a {
+      display: inline-block;
+      margin: 8px 18px 0 0;
+    }
+    article button {
+      font-size: 13px;
+      height: 32px;
+      margin: 10px 8px 0 0;
+    }
+    form {
+      padding-top: 18px;
+    }
+    summary {
+      cursor: pointer;
+      font-size: 13px;
+      color: #475d53;
+    }
+    details {
+      margin-top: 10px;
+    }
+    #privacy {
+      border-left: 3px solid #a88d50;
+      padding-left: 12px;
+    }
   </style>
   <header>
     <h1>Swarmholler</h1>
-    <small>Local catalog &nbsp; / &nbsp; 11.86 million records</small>
+    <small id="mode">Offline search</small>
   </header>
+  <div id="catalogs" role="group" aria-label="Catalog"></div>
+  <div id="online" hidden>
+    <p>
+      Search Anna’s February 2026 snapshot through Scry. Press Search to send
+      your terms. Each search uses up to three queries and may use account
+      credits.
+    </p>
+    <select id="family" aria-label="Archive collection">
+      <option value="all">All collections</option>
+      <option value="files">Files</option>
+      <option value="journals">Journal articles</option>
+      <option value="metadata">Bibliographic records</option>
+    </select>
+    <select id="kind" aria-label="Content type">
+      <option value="">All formats</option>
+      <option value="book_nonfiction">Nonfiction</option>
+      <option value="book_fiction">Fiction</option>
+      <option value="magazine">Magazines</option>
+      <option value="standards_document">Standards</option>
+      <option value="book_comic">Comics</option>
+      <option value="musical_score">Musical scores</option>
+      <option value="journal_article">Journal articles</option>
+    </select>
+  </div>
+  <details id="coverage">
+    <summary>Local index coverage</summary>
+    <div></div>
+  </details>
   <form>
     <label
-      >Title, author or MD5<input
-        id="q"
-        placeholder="Search the catalog"
-        autofocus /></label
+      ><span id="label">Title, author or MD5</span
+      ><input id="q" placeholder="Search the catalog" autofocus /></label
     ><label>Title<input id="title" /></label
     ><label>Author<input id="author" /></label><button>Search</button>
   </form>
-  <p>
+  <p id="tips">
     All words must match. Use * for a prefix, as in cryptograph*. Results follow
     catalog order. Select a hash to copy it.
   </p>
@@ -149,17 +217,143 @@
       <button id="prev">Previous</button> <button id="next">Next</button>
     </div>
   </nav>
+  <p id="privacy" hidden>
+    BitTorrent transfers expose your IP to peers and may share pieces. SciMag
+    downloads a ZIP to extract one PDF. Open PDF requests go to OpenAlex and the
+    file host.
+  </p>
   <main></main>
   <footer>
-    <p>
-      Bibliographic records from Project Gutenberg and a third-party Z-Library
-      snapshot. Editions and duplicates are retained. A record does not
-      establish file availability.
-    </p>
+    <p id="source"></p>
   </footer>
   <script>
     const $ = (s) => document.querySelector(s),
       fields = ["q", "title", "author"];
+    const catalogs = {
+      all: [
+        "All local",
+        "Title, author or identifier",
+        "Search all installed indexes together. Identical file hashes are grouped.",
+        ["Elliptic curves", "Octavia Butler", "Zero knowledge"],
+      ],
+      native: [
+        "Anna’s local",
+        "Title, author, DOI, ISBN or MD5",
+        "Imported shards of the Anna’s Archive database export.",
+        ["Cryptography", "Quantum optics"],
+      ],
+      zlib3: [
+        "Z-Library 3",
+        "Title, author or MD5",
+        "Z-Library records from 2022–23, linked to Anna’s February 2026 file index where available.",
+        ["Topology", "Ursula Le Guin"],
+      ],
+      libgen: [
+        "LibGen",
+        "Title, author or MD5",
+        "Fiction and nonfiction from Anna’s February 2026 export.",
+        ["Linear algebra", "Dostoevsky"],
+      ],
+      archive: [
+        "Anna’s via Scry ↗",
+        "Title, author, DOI, ISBN or MD5",
+        "Availability flags reflect the February 2026 catalog. They do not measure current peers.",
+        [],
+      ],
+      books: [
+        "Z-Library 2 + Gutenberg",
+        "Title, author or MD5",
+        "Project Gutenberg and a Z-Library snapshot through August 2022. Editions and duplicates are retained. A mapping does not guarantee available peers.",
+        ["Ursula Le Guin", "Elliptic curves", "Invisible cities"],
+      ],
+      iacr: [
+        "IACR ePrint",
+        "Title, author or ePrint ID",
+        "IACR Cryptology ePrint Archive. Local PDFs open from your mirror.",
+        ["Zero knowledge", "Pairings", "Recursive SNARK"],
+      ],
+      arxiv: [
+        "arXiv",
+        "Title, author or arXiv ID",
+        "The arXiv metadata snapshot is local. Abstracts and PDFs open on arxiv.org.",
+        ["Attention is all you need", "Quantum gravity", "Graph isomorphism"],
+      ],
+    };
+    let catalog = "books";
+    $("#coverage").ontoggle = async () => {
+      if (!$("#coverage").open) return;
+      const output = $("#coverage div");
+      output.textContent = "Counting records…";
+      try {
+        const data = await (await fetch("/status")).json();
+        output.replaceChildren();
+        for (const [file, step, value] of data.progress || [])
+          add(
+            output,
+            "p",
+            file +
+              " · " +
+              (step === "download"
+                ? value + "% downloaded"
+                : step === "importing"
+                  ? value.toLocaleString() + " rows imported so far"
+                  : step),
+          );
+        for (const [key, n] of Object.entries(data.catalogs))
+          add(
+            output,
+            "p",
+            catalogs[key][0] + " · " + n.toLocaleString() + " records",
+          );
+        add(
+          output,
+          "p",
+          Object.keys(data.shards).length +
+            " of 24 Anna’s file and journal shards imported",
+        );
+        add(
+          output,
+          "p",
+          data.scimag.toLocaleString() +
+            " SciMag DOI mappings · " +
+            data.scihub.toLocaleString() +
+            " Sci-Hub DOI entries",
+        );
+        add(
+          output,
+          "p",
+          "Collections overlap. A record can have several editions or no available copy.",
+        );
+      } catch {
+        output.textContent = "Index counts unavailable.";
+      }
+    };
+    function choose(key) {
+      catalog = key;
+      let online = key === "archive";
+      $("#mode").textContent = online ? "Online · Scry" : "Offline search";
+      $("#online").hidden = !online;
+      $("#tips").hidden = online;
+      seq++;
+      offset = 0;
+      const [name, label, source, examples] = catalogs[key];
+      $("#label").textContent = label;
+      $("#source").textContent = source;
+      for (let button of document.querySelectorAll("#catalogs button"))
+        button.setAttribute("aria-pressed", button.textContent === name);
+      $("main").replaceChildren();
+      $("#pages").hidden = true;
+      $("#status").textContent = "";
+      $("#examples").hidden = false;
+      $("#examples").replaceChildren();
+      for (let term of examples)
+        add($("#examples"), "button", term).onclick = () => {
+          $("form").reset();
+          $("#q").value = term;
+          run();
+        };
+      if (!online && fields.some((k) => $("#" + k).value.trim())) run();
+    }
     let seq = 0,
       offset = 0;
     function add(parent, tag, text) {
@@ -170,7 +364,7 @@
     }
     async function run(start = 0) {
       let id = ++seq,
-        params = new URLSearchParams({ offset: start });
+        params = new URLSearchParams({ offset: start, catalog });
       for (let k of fields) params.set(k, $("#" + k).value.trim());
       let main = $("main");
       main.replaceChildren();
@@ -178,21 +372,33 @@
       $("#examples").hidden = true;
       $("#status").textContent = "Searching…";
       try {
-        let res = await fetch("/search?" + params);
+        const online = catalog === "archive";
+        let res = online
+          ? await fetch("/archive", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                ...Object.fromEntries(params),
+                family: $("#family").value,
+                type: $("#kind").value,
+              }),
+            })
+          : await fetch("/search?" + params);
         if (!res.ok) throw Error();
         let rows = await res.json();
         if (id !== seq) return;
+        $("#privacy").hidden = !rows.some((r) => r.doi || r.name);
         offset = start;
-        $("#pages").hidden = !offset && rows.length <= 40;
+        $("#pages").hidden = online || (!offset && rows.length <= 40);
         $("#prev").disabled = !offset;
         $("#next").disabled = rows.length <= 40;
         $("#status").textContent = rows.length
           ? "Records " +
             (offset + 1) +
             "–" +
-            (offset + Math.min(40, rows.length))
+            (offset + Math.min(online ? 60 : 40, rows.length))
           : "No matches. Try fewer words or a prefix.";
-        for (let r of rows.slice(0, 40)) {
+        for (let r of rows.slice(0, online ? 60 : 40)) {
           let a = add(main, "article", "");
           add(a, "h2", r.title || "Untitled");
           add(a, "div", r.author || "Unknown author");
@@ -204,20 +410,102 @@
               r.year,
               r.lang,
               r.format,
-              r.source_id < 0
-                ? "Gutenberg #" + -r.source_id
-                : "Z-Library #" + r.source_id,
+              r.content_type?.replaceAll("_", " "),
+              r.snapshot,
+              r.has_file === false
+                ? "No file in snapshot"
+                : r.has_file === true
+                  ? "File in snapshot"
+                  : null,
+              typeof r.source_id === "string"
+                ? r.source_id
+                : r.source_id < 0
+                  ? "Gutenberg #" + -r.source_id
+                  : "Z-Library #" + r.source_id,
             ]
               .filter(Boolean)
               .join(" · "),
           );
           if (r.md5) add(info, "code", r.md5);
-          if (r.name) add(a, "p", r.name + " · " + r.btih);
+          if (r.scimag?.length)
+            add(
+              a,
+              "p",
+              (r.scimag_match
+                ? "SciMag file match"
+                : "Alternate DOI record in SciMag") +
+                " · " +
+                r.scimag[0].zip_name,
+            );
+          else if (r.aa_scihub)
+            add(a, "p", "DOI listed in Anna’s Sci-Hub catalog");
+          function save(label, mode) {
+            const button = add(a, "button", label);
+            button.onclick = async () => {
+              button.disabled = true;
+              const notice = add(
+                a,
+                "p",
+                "Saving to the Swarmholler downloads folder…",
+              );
+              try {
+                const response = await fetch("/save", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({
+                    mode,
+                    md5: r.md5,
+                    doi: r.doi,
+                    id: r.download_id || r.source_id,
+                  }),
+                });
+                if (!response.ok) throw Error();
+                const data = await response.json();
+                notice.textContent = data.error || "Saved to " + data.path;
+                if (data.error) button.disabled = false;
+                else button.textContent = "Saved";
+              } catch {
+                notice.textContent =
+                  "Could not reach the local download service.";
+                button.disabled = false;
+              }
+            };
+          }
+          if (r.doi) {
+            add(a, "p", r.doi);
+            save("Save open PDF", "open");
+            if (r.scimag_match) save("Save via SciMag torrent", "scimag");
+          }
+          if (r.name && r.md5) {
+            save("Save via BitTorrent", "file");
+            const details = add(a, "details", "");
+            add(details, "summary", "Release details");
+            add(details, "code", r.name + " · " + r.btih);
+          }
+          for (const [url, label] of [
+            [r.local_url, "Open local PDF"],
+            [r.url, "View record ↗"],
+            [r.pdf_url, "PDF ↗"],
+            [
+              r.source_id < 0
+                ? "https://www.gutenberg.org/ebooks/" + -r.source_id
+                : null,
+              "Project Gutenberg ↗",
+            ],
+          ]) {
+            if (!url || !/^(https:\/\/|\/iacr\/)/.test(url)) continue;
+            const link = add(a, "a", label);
+            link.href = url;
+            link.target = "_blank";
+            link.rel = "noopener noreferrer";
+          }
         }
       } catch {
         if (id === seq)
           $("#status").textContent =
-            "Search failed. Check the local server or narrow the query.";
+            catalog === "archive"
+              ? "Scry lookup failed. Check the account or narrow the query."
+              : "Search failed. Check the local server or narrow the query.";
       }
     }
     $("form").onsubmit = (e) => {
@@ -226,11 +514,17 @@
     };
     $("#prev").onclick = () => run(offset - 40);
     $("#next").onclick = () => run(offset + 40);
-    for (let b of document.querySelectorAll("#examples button"))
-      b.onclick = () => {
-        $("form").reset();
-        $("#q").value = b.textContent;
-        run();
-      };
+    fetch("/catalogs")
+      .then((r) => r.json())
+      .then((keys) => {
+        for (const k of keys)
+          add($("#catalogs"), "button", catalogs[k][0]).onclick = () =>
+            choose(k);
+        if (keys.length) choose(keys[0]);
+        else $("#status").textContent = "Build a catalog to start searching.";
+      })
+      .catch(
+        () => ($("#status").textContent = "Could not reach the local catalog."),
+      );
   </script>
 </html>

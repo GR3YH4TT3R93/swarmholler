@@ -3,6 +3,7 @@ import argparse
 import contextlib
 import json
 import re
+import shutil
 import sqlite3
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -10,17 +11,15 @@ from pathlib import Path
 from time import monotonic
 from urllib.parse import parse_qs, urlsplit
 
+import federation as fed
+from catalog_query import match_expression
+
 ROOT = Path(__file__).resolve().parent
 
 
 def search(q="", title="", author="", offset=0, limit=40):
-    clauses = []
-    for field, value in [("", q), ("title:", title), ("author:", author)]:
-        for token in re.findall(r"[^\W_]+\*?", value[:256], re.UNICODE)[:20]:
-            prefix = token.endswith("*")
-            word = token.rstrip("*")
-            clauses.append(field + '"' + word + '"' + ("*" if prefix else ""))
-    if not clauses:
+    expression = match_expression(q, title, author)
+    if not expression:
         return []
     cols = "title,author,year,lang,format,lower(hex(md5)) as md5,source_id"
     with contextlib.closing(
@@ -39,7 +38,7 @@ def search(q="", title="", author="", offset=0, limit=40):
         else:
             rows = db.execute(
                 f"select {cols} from books where id in (select rowid from words where words match ? limit ? offset ?)",
-                (" AND ".join(clauses), limit, offset),
+                (expression, limit, offset),
             )
         hits = [dict(row) for row in rows]
         mapping = ROOT / "releases.db"
@@ -61,6 +60,57 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
 
+    def do_POST(self):
+        # A same-origin user action is required for a metered online query.
+        host = self.headers.get("Host")
+        if (
+            host
+            not in (
+                f"127.0.0.1:{self.server.server_port}",
+                f"localhost:{self.server.server_port}",
+            )
+            or self.headers.get("Origin") != "http://" + host
+            or self.path not in ("/archive", "/save")
+            or self.headers.get("Content-Type") != "application/json"
+        ):
+            return self.send_error(403)
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+            if not 0 < length < 8192:
+                return self.send_error(400)
+            args = json.loads(self.rfile.read(length))
+            if self.path == "/save":
+                from actions import save
+
+                data = json.dumps(save(args, search)).encode()
+            else:
+                family = args.get("family", "all")
+                rows = fed.remote(
+                    args.get("q", ""),
+                    args.get("title", ""),
+                    args.get("author", ""),
+                    60,
+                    family,
+                    args.get("type") or None,
+                )
+                data = json.dumps(fed.enrich(rows, search)).encode()
+        except (
+            SystemExit,
+            ValueError,
+            OSError,
+            KeyError,
+            TypeError,
+            AttributeError,
+            sqlite3.Error,
+        ):
+            return self.send_error(502, "Scry lookup unavailable")
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(data)
+
     def do_GET(self):
         if self.headers.get("Host") not in (
             f"127.0.0.1:{self.server.server_port}",
@@ -71,6 +121,36 @@ class Handler(BaseHTTPRequestHandler):
         if u.path == "/":
             body = (ROOT / "index.html").read_bytes()
             mime = "text/html"
+        elif u.path == "/status":
+            import inventory
+
+            body = json.dumps(inventory.report()).encode()
+            mime = "application/json"
+        elif u.path == "/catalogs":
+            body = json.dumps(["all", *fed.installed(), "archive"]).encode()
+            mime = "application/json"
+        elif u.path.startswith("/iacr/"):
+            from papers import by_id
+
+            key = u.path.removeprefix("/iacr/")
+            if not re.fullmatch(r"[0-9]{4}/[0-9]{1,4}", key):
+                return self.send_error(404)
+            row = by_id("iacr:" + key)
+            if not row or not row.get("local_path"):
+                return self.send_error(404)
+            with open(row["local_path"], "rb") as stream:
+                self.send_response(200)
+                self.send_header("Content-Type", "application/pdf")
+                self.send_header("Content-Length", str(stream.seek(0, 2)))
+                self.send_header(
+                    "Content-Disposition",
+                    'inline; filename="' + key.replace("/", "-") + '.pdf"',
+                )
+                self.send_header("X-Content-Type-Options", "nosniff")
+                self.end_headers()
+                stream.seek(0)
+                shutil.copyfileobj(stream, self.wfile)
+            return
         elif u.path == "/search":
             params = parse_qs(u.query)
 
@@ -78,13 +158,20 @@ class Handler(BaseHTTPRequestHandler):
                 return params.get(k, [""])[0]
 
             try:
-                page = search(
+                page = fed.local(
+                    search,
+                    param("catalog") or "books",
                     param("q"),
                     param("title"),
                     param("author"),
                     max(0, min(100000, int(param("offset") or 0))),
                     41,
                 )
+                for row in fed.enrich(page, search):
+                    if row.pop("local_path", None):
+                        row["local_url"] = "/iacr/" + row["source_id"].removeprefix(
+                            "iacr:"
+                        )
                 body = json.dumps(page).encode()
             except (ValueError, sqlite3.Error):
                 return self.send_error(400, "Try narrower search terms")
@@ -95,6 +182,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", mime + "; charset=utf-8")
         self.send_header("Cache-Control", "no-store")
         self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("X-Frame-Options", "DENY")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
@@ -129,7 +217,7 @@ if __name__ == "__main__":
     )
     parser.add_argument(
         "--source-id",
-        type=int,
+        type=str,
         help="Disambiguate --get or --manifest with the source_id from --json",
     )
     parser.add_argument(
@@ -140,12 +228,92 @@ if __name__ == "__main__":
     parser.add_argument(
         "--output-dir",
         type=Path,
-        help="Destination for --get (default: downloads beside the program)",
+        help="Destination for --get or --doi (default: downloads beside the program)",
     )
     parser.add_argument(
         "--timeout", type=int, default=600, help="Book transfer timeout in seconds"
     )
+    parser.add_argument(
+        "--catalog",
+        choices=["all", *fed.LOCAL],
+        help="Select a local index (default all)",
+    )
+    parser.add_argument(
+        "--family",
+        choices=["all", "files", "journals", "metadata"],
+        help="Scry catalog family (default all)",
+    )
+    parser.add_argument(
+        "--content-type", help="Scry type such as magazine or musical_score"
+    )
+    parser.add_argument(
+        "--doi", metavar="DOI", help="Retrieve an open-access paper PDF by DOI"
+    )
+    parser.add_argument(
+        "--scimag",
+        metavar="DOI",
+        help="Get an indexed article via its containing ZIP over BitTorrent",
+    )
     args = parser.parse_args()
+    if args.scimag:
+        if (
+            args.doi
+            or args.get
+            or args.manifest
+            or args.scry
+            or args.terms
+            or args.title
+            or args.author
+            or args.open
+            or args.serve
+        ):
+            parser.error("Use --scimag separately")
+        import subprocess
+
+        from scimag_fetch import download
+
+        try:
+            print(
+                download(
+                    args.scimag, args.output_dir or ROOT / "downloads", args.timeout
+                )
+            )
+        except (OSError, ValueError, subprocess.SubprocessError) as exc:
+            parser.error(str(exc))
+        raise SystemExit(0)
+    if args.doi:
+        if any(
+            (
+                args.get,
+                args.manifest,
+                args.scry,
+                args.terms,
+                args.author,
+                args.title,
+                args.catalog,
+                args.open,
+                args.serve,
+                args.source_id,
+                args.peers,
+                args.family,
+                args.content_type,
+            )
+        ):
+            parser.error("--doi is a separate download command")
+        from open_papers import download
+
+        try:
+            print(download(args.doi, args.output_dir or ROOT / "downloads"))
+        except (ValueError, OSError) as exc:
+            parser.error(str(exc))
+        raise SystemExit(0)
+    if (args.family or args.content_type) and not args.scry:
+        parser.error("--family and --content-type require --scry")
+    if args.catalog and (
+        args.scry or args.get or args.manifest or args.open or args.serve
+    ):
+        parser.error("--catalog is for local CLI searches")
+
     if args.get:
         if (
             args.manifest
@@ -161,7 +329,7 @@ if __name__ == "__main__":
             parser.error("--timeout must be positive")
         args.manifest = args.get
     elif args.output_dir:
-        parser.error("--output-dir requires --get")
+        parser.error("--output-dir requires --get or --doi")
     if args.source_id is not None and not args.manifest:
         parser.error("--source-id needs --get or --manifest")
     if args.peers and not args.manifest:
@@ -169,15 +337,14 @@ if __name__ == "__main__":
     if args.manifest:
         import subprocess
 
-        from manifests import locate, retrieve
+        from releases import cached_manifest
+        from retrieval import select
 
         if not re.fullmatch("[0-9a-fA-F]{32}", args.manifest):
             parser.error("Expected a 32-digit MD5")
-        if not (ROOT / "releases.db").exists():
-            parser.error("Run map_torrents.py first")
-        matches = [r for r in search(args.manifest, limit=-1) if "btih" in r]
+        matches = fed.sources(search, args.manifest.lower())
         if args.source_id is not None:
-            matches = [r for r in matches if r["source_id"] == args.source_id]
+            matches = [r for r in matches if str(r["source_id"]) == args.source_id]
         hashes = {r["btih"] for r in matches}
         if len(hashes) != 1:
             parser.error(
@@ -185,7 +352,7 @@ if __name__ == "__main__":
             )
         try:
             btih = hashes.pop()
-            path = retrieve(btih, ROOT / "manifests", matches[0]["name"], args.peers)
+            path = cached_manifest(matches[0], args.peers)
             if args.get:
                 from retrieval import download
 
@@ -200,7 +367,7 @@ if __name__ == "__main__":
                 print("Verified", saved)
                 raise SystemExit(0)
             for hit in matches:
-                index = locate(path, btih, hit["source_id"])
+                index, _ = select(path, hit)
                 print(
                     path,
                     "· source ID",
@@ -213,12 +380,6 @@ if __name__ == "__main__":
         raise SystemExit(0)
     if args.scry and (args.serve or args.open):
         parser.error("--scry is CLI only")
-    if (
-        not args.scry
-        and not (ROOT / "swarmholler.db").is_file()
-        and (args.serve or args.open or args.terms or args.title or args.author)
-    ):
-        parser.error("Build the local catalog first. See README.md.")
     if args.serve or args.open:
         server = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
         url = f"http://127.0.0.1:{server.server_port}/"
@@ -230,19 +391,49 @@ if __name__ == "__main__":
         except KeyboardInterrupt:
             pass
     elif args.terms or args.title or args.author:
-        if args.scry:
-            from scry_lookup import lookup as search
-        rows = search(
-            " ".join(args.terms), args.title, args.author, limit=max(1, args.limit)
-        )
+        params = (" ".join(args.terms), args.title, args.author)
+        try:
+            if args.scry:
+                rows = fed.remote(
+                    *params,
+                    limit=max(1, args.limit),
+                    family=args.family or "all",
+                    content_type=args.content_type,
+                )
+            else:
+                rows = fed.local(
+                    search, args.catalog or "all", *params, limit=max(1, args.limit)
+                )
+            fed.enrich(rows, search)
+        except (OSError, ValueError, sqlite3.Error) as exc:
+            parser.error(str(exc))
         if args.json:
             print(json.dumps(rows, ensure_ascii=False))
         else:
             for r in rows:
-                print(
-                    " · ".join(
-                        str(x) for x in r.values() if x and x != r["source_id"]
-                    ).replace("\x1b", "")
-                )
+                details = [
+                    r.get(k)
+                    for k in (
+                        "title",
+                        "author",
+                        "year",
+                        "lang",
+                        "format",
+                        "content_type",
+                        "md5",
+                        "url",
+                        "local_path",
+                        "name",
+                    )
+                ]
+                if not r.get("md5") and not r.get("url"):
+                    details.append(r.get("record_id") or r.get("source_id"))
+                if r.get("name"):
+                    details.append(
+                        "source " + str(r.get("download_id", r["source_id"]))
+                    )
+                if r.get("scimag"):
+                    details.append(r["scimag"][0]["zip_name"])
+                print(" · ".join(str(x) for x in details if x).replace("\x1b", ""))
     else:
         parser.print_help()
