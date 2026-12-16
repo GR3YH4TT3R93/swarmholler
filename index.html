@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  />
+  <link rel="icon" href="data:," /><title>Swarmholler · Local catalog</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0 auto;
+      padding: 4vh 5vw 10vh;
+      max-width: 1120px;
+      background: #faf8ef;
+      color: #192f2b;
+      font: 16px/1.45 system-ui;
+    }
+    header,
+    nav,
+    section {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    h1 {
+      font: normal clamp(44px, 7vw, 76px) Georgia;
+      letter-spacing: -0.055em;
+      margin: 0;
+    }
+    small,
+    label {
+      font: 600 12px/1.6 system-ui;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+      color: #675b41;
+    }
+    header {
+      border-top: 4px solid #194e42;
+      padding-top: 15px;
+    }
+    form {
+      display: grid;
+      grid-template-columns: 2fr 1fr 1fr auto;
+      align-items: end;
+      gap: 10px;
+      padding: 30px 0 10px;
+    }
+    input,
+    button {
+      height: 46px;
+      font: 16px system-ui;
+      padding: 0 12px;
+      border: 1px solid #b5b6a8;
+      border-radius: 4px;
+      color: inherit;
+      background: #fffef9;
+    }
+    input {
+      width: 100%;
+      margin-top: 5px;
+    }
+    button {
+      cursor: pointer;
+    }
+    button:hover {
+      border-color: #155d50;
+      background: #ecf3ea;
+    }
+    form button {
+      background: #194e42;
+      color: white;
+      padding: 0 24px;
+    }
+    form button:hover {
+      background: #266853;
+    }
+    p {
+      font-size: 14px;
+      color: #63695f;
+    }
+    article {
+      padding: 16px 0;
+      border-top: 1px solid #cbcbbc;
+      overflow-wrap: anywhere;
+    }
+    h2 {
+      font: normal 23px/1.25 Georgia;
+      margin: 0 0 6px;
+    }
+    article p {
+      margin: 6px 0 0;
+    }
+    code {
+      font-size: 12px;
+      color: #435f5b;
+      user-select: all;
+    }
+    nav {
+      margin: 20px 0;
+    }
+    #examples button {
+      margin: 5px 5px 0 0;
+    }
+    a {
+      color: #21614c;
+    }
+    button:disabled {
+      opacity: 0.45;
+      cursor: default;
+    }
+    @media (max-width: 720px) {
+      form {
+        grid-template-columns: 1fr 1fr;
+      }
+      form > *:first-child,
+      form button {
+        grid-column: span 2;
+      }
+    }
+  </style>
+  <header>
+    <h1>Swarmholler</h1>
+    <small>Local catalog &nbsp; / &nbsp; 11.86 million records</small>
+  </header>
+  <form>
+    <label
+      >Title, author or MD5<input
+        id="q"
+        placeholder="Search the catalog"
+        autofocus /></label
+    ><label>Title<input id="title" /></label
+    ><label>Author<input id="author" /></label><button>Search</button>
+  </form>
+  <p>
+    All words must match. Use * for a prefix, as in cryptograph*. Results follow
+    catalog order. Select a hash to copy it.
+  </p>
+  <div id="examples">
+    <button>Ursula Le Guin</button><button>Elliptic curves</button
+    ><button>Invisible cities</button>
+  </div>
+  <nav>
+    <span id="status" aria-live="polite"></span>
+    <div id="pages" hidden>
+      <button id="prev">Previous</button> <button id="next">Next</button>
+    </div>
+  </nav>
+  <main></main>
+  <footer>
+    <p>
+      Bibliographic records from Project Gutenberg and a third-party Z-Library
+      snapshot. Editions and duplicates are retained. A record does not
+      establish file availability.
+    </p>
+  </footer>
+  <script>
+    const $ = (s) => document.querySelector(s),
+      fields = ["q", "title", "author"];
+    let seq = 0,
+      offset = 0;
+    function add(parent, tag, text) {
+      let el = document.createElement(tag);
+      el.textContent = text;
+      parent.append(el);
+      return el;
+    }
+    async function run(start = 0) {
+      let id = ++seq,
+        params = new URLSearchParams({ offset: start });
+      for (let k of fields) params.set(k, $("#" + k).value.trim());
+      let main = $("main");
+      main.replaceChildren();
+      $("#pages").hidden = true;
+      $("#examples").hidden = true;
+      $("#status").textContent = "Searching…";
+      try {
+        let res = await fetch("/search?" + params);
+        if (!res.ok) throw Error();
+        let rows = await res.json();
+        if (id !== seq) return;
+        offset = start;
+        $("#pages").hidden = !offset && rows.length <= 40;
+        $("#prev").disabled = !offset;
+        $("#next").disabled = rows.length <= 40;
+        $("#status").textContent = rows.length
+          ? "Records " +
+            (offset + 1) +
+            "–" +
+            (offset + Math.min(40, rows.length))
+          : "No matches. Try fewer words or a prefix.";
+        for (let r of rows.slice(0, 40)) {
+          let a = add(main, "article", "");
+          add(a, "h2", r.title || "Untitled");
+          add(a, "div", r.author || "Unknown author");
+          let info = add(a, "section", "");
+          add(
+            info,
+            "p",
+            [
+              r.year,
+              r.lang,
+              r.format,
+              r.source_id < 0
+                ? "Gutenberg #" + -r.source_id
+                : "Z-Library #" + r.source_id,
+            ]
+              .filter(Boolean)
+              .join(" · "),
+          );
+          if (r.md5) add(info, "code", r.md5);
+          if (r.name) add(a, "p", r.name + " · " + r.btih);
+        }
+      } catch {
+        if (id === seq)
+          $("#status").textContent =
+            "Search failed. Check the local server or narrow the query.";
+      }
+    }
+    $("form").onsubmit = (e) => {
+      e.preventDefault();
+      run();
+    };
+    $("#prev").onclick = () => run(offset - 40);
+    $("#next").onclick = () => run(offset + 40);
+    for (let b of document.querySelectorAll("#examples button"))
+      b.onclick = () => {
+        $("form").reset();
+        $("#q").value = b.textContent;
+        run();
+      };
+  </script>
+</html>
