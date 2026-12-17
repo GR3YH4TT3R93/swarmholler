@@ -51,6 +51,4 @@ A catalog hit can outlive every seed. The hash tells you whether you got the exp
 
 Open **Local index coverage** in the browser or run `python3 inventory.py` to see what’s actually on your machine. The collections overlap. Adding up their row counts will give you an impressively wrong answer.
 
-BitTorrent peers can see your IP and the release you’re fetching. This applies to metadata torrents too. Use files you have permission to download.
-
 Swarmholler is an independent project unaffiliated with Anna’s Archive.
