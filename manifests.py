@@ -1,10 +1,45 @@
 """Opt-in metadata-only BitTorrent client. No book payloads."""
 
+import hashlib
 import os
 import re
 import subprocess
 import tempfile
 from pathlib import Path
+
+
+def _end(data, i):
+    """Return the offset just past the bencoded value starting at i."""
+    kind = data[i : i + 1]
+    if kind == b"i":
+        return data.index(b"e", i) + 1
+    if kind in (b"l", b"d"):
+        i += 1
+        while data[i : i + 1] != b"e":
+            if i >= len(data):
+                raise ValueError("Truncated torrent")
+            i = _end(data, i)
+        return i + 1
+    colon = data.index(b":", i)
+    length = int(data[i:colon])
+    if length < 0 or colon + 1 + length > len(data):
+        raise ValueError("Truncated torrent")
+    return colon + 1 + length
+
+
+def infohash(data):
+    """SHA-1 of the raw info dictionary, without aria2c."""
+    if data[:1] != b"d":
+        raise ValueError("Not a torrent")
+    i = 1
+    while data[i : i + 1] != b"e":
+        key_end = _end(data, i)
+        key = data[data.index(b":", i) + 1 : key_end]
+        value_end = _end(data, key_end)
+        if key == b"info" and data[key_end : key_end + 1] == b"d":
+            return hashlib.sha1(data[key_end:value_end]).hexdigest()
+        i = value_end
+    raise ValueError("Torrent has no info dictionary")
 
 
 def verify(path, btih):

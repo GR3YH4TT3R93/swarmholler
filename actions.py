@@ -9,10 +9,35 @@ import open_papers
 import retrieval
 import scimag_fetch
 from federation import sources
+from manifests import infohash
 from releases import cached_manifest
 
 DOWNLOADS = Path(__file__).resolve().parent / "downloads"
 CAPACITY = threading.BoundedSemaphore(2)
+
+
+def mapped(args, search):
+    digest = args["md5"]
+    if not isinstance(digest, str) or not re.fullmatch("[0-9a-f]{32}", digest):
+        raise ValueError("Invalid catalog MD5")
+    choices = [
+        r for r in sources(search, digest) if str(r["source_id"]) == str(args["id"])
+    ]
+    if len(choices) != 1:
+        raise ValueError("No unique local mapping for this edition")
+    return choices[0]
+
+
+def manifest(args, search):
+    """Return (filename, bytes) of the verified .torrent holding one edition."""
+    hit = mapped(args, search)
+    data = cached_manifest(hit).read_bytes()
+    if infohash(data) != hit["btih"]:
+        raise ValueError("Torrent infohash mismatch")
+    name = re.sub(r"[^A-Za-z0-9._-]+", "_", Path(hit["name"]).name).strip("._")
+    if not name.endswith(".torrent"):
+        name = (name or hit["btih"]) + ".torrent"
+    return name, data
 
 
 def save(args, search):
@@ -30,17 +55,7 @@ def save(args, search):
                 raise ValueError("No unique file matching this edition")
             path = scimag_fetch.download(args["doi"], DOWNLOADS)
         elif mode == "file":
-            digest = args["md5"]
-            if not re.fullmatch("[0-9a-f]{32}", digest):
-                raise ValueError("Invalid catalog MD5")
-            choices = [
-                r
-                for r in sources(search, digest)
-                if str(r["source_id"]) == str(args["id"])
-            ]
-            if len(choices) != 1:
-                raise ValueError("No unique local mapping for this edition")
-            hit = choices[0]
+            hit = mapped(args, search)
             path = retrieval.download(cached_manifest(hit), hit, DOWNLOADS)
         else:
             raise ValueError("Unknown retrieval method")

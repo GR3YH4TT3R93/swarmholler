@@ -159,6 +159,10 @@
     details {
       margin-top: 10px;
     }
+    details code {
+      display: block;
+      overflow-wrap: anywhere;
+    }
     #privacy {
       border-left: 3px solid #a88d50;
       padding-left: 12px;
@@ -218,7 +222,8 @@
     </div>
   </nav>
   <p id="privacy" hidden>
-    BitTorrent transfers expose your IP to peers and may share pieces. SciMag
+    BitTorrent transfers expose your IP to peers and may share pieces. A
+    .torrent not already cached is fetched from the Wayback Machine. SciMag
     downloads a ZIP to extract one PDF. Open PDF requests go to OpenAlex and the
     file host.
   </p>
@@ -502,6 +507,60 @@
             const details = add(a, "details", "");
             add(details, "summary", "Release details");
             add(details, "code", r.name + " · " + r.btih);
+            if (/^[0-9a-f]{40}$/.test(r.btih)) {
+              const magnet = add(details, "a", "Magnet link");
+              magnet.href =
+                "magnet:?xt=urn:btih:" +
+                r.btih +
+                "&dn=" +
+                encodeURIComponent(r.name.replace(/\.torrent$/, ""));
+              magnet.title =
+                "Opens your BitTorrent client with the whole release. Select the file you need there.";
+              const copy = add(details, "button", "Copy magnet");
+              copy.type = "button";
+              copy.onclick = async () => {
+                try {
+                  await navigator.clipboard.writeText(magnet.href);
+                  copy.textContent = "Copied";
+                } catch {
+                  copy.textContent = "Copy failed";
+                }
+              };
+            }
+            const torrent = add(details, "button", "Download .torrent");
+            torrent.type = "button";
+            torrent.onclick = async () => {
+              torrent.disabled = true;
+              torrent.textContent = "Fetching manifest…";
+              try {
+                const response = await fetch("/manifest", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({
+                    md5: r.md5,
+                    id: r.download_id || r.source_id,
+                  }),
+                });
+                if (response.status === 422)
+                  throw Error((await response.json()).error);
+                if (!response.ok) throw Error("Could not reach the local service.");
+                const name =
+                  /filename="([^"]+)"/.exec(
+                    response.headers.get("Content-Disposition") || "",
+                  )?.[1] || r.btih + ".torrent";
+                const url = URL.createObjectURL(await response.blob());
+                const link = document.createElement("a");
+                link.href = url;
+                link.download = name;
+                link.click();
+                setTimeout(() => URL.revokeObjectURL(url), 1000);
+                torrent.textContent = "Download .torrent";
+              } catch (e) {
+                torrent.textContent = "Download .torrent";
+                add(details, "p", e.message || "Manifest unavailable.");
+              }
+              torrent.disabled = false;
+            };
           }
           for (const [url, label] of [
             [r.local_url, "Open local PDF"],

@@ -64,6 +64,42 @@ class Routing(unittest.TestCase):
             self.assertIn("error", result)
             download.assert_not_called()
 
+    def test_manifest_returns_verified_torrent(self):
+        import hashlib
+
+        info = b"d6:lengthi3e4:name1:x12:piece lengthi16384e6:pieces0:e"
+        torrent = b"d8:announce3:url4:info" + info + b"e"
+        hit = {
+            "source_id": 7,
+            "btih": hashlib.sha1(info).hexdigest(),
+            "name": "../odd name.torrent",
+        }
+        with (
+            TemporaryDirectory() as tmp,
+            patch.object(actions, "sources", return_value=[hit]),
+            patch.object(actions, "cached_manifest") as cached,
+        ):
+            path = Path(tmp) / "x.torrent"
+            path.write_bytes(torrent)
+            cached.return_value = path
+            name, data = actions.manifest({"md5": "a" * 32, "id": "7"}, None)
+            self.assertEqual(name, "odd_name.torrent")
+            self.assertEqual(data, torrent)
+            hit["btih"] = "c" * 40
+            with self.assertRaises(ValueError):
+                actions.manifest({"md5": "a" * 32, "id": "7"}, None)
+
+    def test_manifest_requires_unique_mapping(self):
+        with (
+            patch.object(actions, "sources", return_value=[{"source_id": 100}]),
+            patch.object(actions, "cached_manifest") as cached,
+        ):
+            with self.assertRaises(ValueError):
+                actions.manifest({"md5": "a" * 32, "id": "101"}, None)
+            with self.assertRaises(ValueError):
+                actions.manifest({"md5": ["a" * 32], "id": "100"}, None)
+            cached.assert_not_called()
+
     def test_scimag_disagreement(self):
         with (
             patch.object(scimag, "lookup", return_value=[{"md5": "b" * 32}]),
