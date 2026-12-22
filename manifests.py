@@ -32,7 +32,7 @@ def retrieve(btih, folder, name, peers=False):
             if re.fullmatch(r"pilimi-zlib2?-[0-9]+-[0-9]+[.]torrent", name):
                 group = "zlib"
             elif re.fullmatch(
-                r"annas_archive_data__aacid__[a-z0-9_T-]+[.]torrent", name
+                r"annas_archive_data__aacid__[a-z0-9_TZ-]+[.]torrent", name
             ):
                 group = "annas_archive_data__aacid"
             else:
