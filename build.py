@@ -10,6 +10,7 @@ from pathlib import Path
 import duckdb
 
 from fetch import fetch, files
+from text_repair import repair
 
 out = Path("swarmholler.db")
 tmp = Path("building.db")
@@ -54,7 +55,7 @@ for f in files:
         [str(p)],
     )
     while rows := cur.fetchmany(25000):
-        add(rows)
+        add((repair(title), repair(author), *rest) for title, author, *rest in rows)
     db.commit()
     print(db.total_changes, flush=True)
 print("indexing", flush=True)
