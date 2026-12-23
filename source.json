@@ -5,108 +5,360 @@
       "rfilename": "data/train-00000-of-00018-0de08d15f83d5a95.parquet",
       "lfs": {
         "sha256": "b3005a74ca30e2ca6dc5a8ddc8a275db340f3877271672ae752555b9d8f08f15"
+      },
+      "slim": {
+        "footer_sha256": "02d7775e7d73eb9cfac662fed0f7f9631b5e1835b27a139ad4186d6b8e23ad13",
+        "columns_sha256": "9ab42435df9be1e22a21faed79b09d43100940366a1c7105b571086c69b2db4a",
+        "columns": [
+          "zlibrary_id",
+          "title",
+          "author",
+          "year",
+          "language",
+          "extension",
+          "md5",
+          "pilimi_torrent"
+        ]
       }
     },
     {
       "rfilename": "data/train-00001-of-00018-c5b87dfcfaaca263.parquet",
       "lfs": {
         "sha256": "086083645d2dee61e9ca8e069de6f5dfa854a96b63417a60e72a0f5d8e339907"
+      },
+      "slim": {
+        "footer_sha256": "1fe99c1a66eb68d1af73444cc2958b473698c86246f94afc4197068dfdfe307b",
+        "columns_sha256": "3af1c698340279d4ff490c395cee2b3f10c4d095ae51d744730957287d651c3d",
+        "columns": [
+          "zlibrary_id",
+          "title",
+          "author",
+          "year",
+          "language",
+          "extension",
+          "md5",
+          "pilimi_torrent"
+        ]
       }
     },
     {
       "rfilename": "data/train-00002-of-00018-b0dd6be7e63187a1.parquet",
       "lfs": {
         "sha256": "4d8dc8fdd98d0b065eed786c2756873b652a8383a62fbb76805f113276ecc7a0"
+      },
+      "slim": {
+        "footer_sha256": "c6147af3a00c0f541ea4e4242442667beea6f7d848ddffc230d50ad6bcaca1c2",
+        "columns_sha256": "97c85fb9cd936c461378a0460ff7518f49842e8c03df0c64aae258c72320f3b5",
+        "columns": [
+          "zlibrary_id",
+          "title",
+          "author",
+          "year",
+          "language",
+          "extension",
+          "md5",
+          "pilimi_torrent"
+        ]
       }
     },
     {
       "rfilename": "data/train-00003-of-00018-0bbb9ba4be152d8b.parquet",
       "lfs": {
         "sha256": "f731700cb6681f16b5d7011d33b6cfe29352daf6ac15f38c54662db0f9586f37"
+      },
+      "slim": {
+        "footer_sha256": "f79a61ae55a01ed19f77c4a8f2ba037fdadbe14019bdc726641cfc42707ad618",
+        "columns_sha256": "748c5a5fbbd6ca9704ce3f3e7e9990437d4639e5c6dc29cc258363332e4a036a",
+        "columns": [
+          "zlibrary_id",
+          "title",
+          "author",
+          "year",
+          "language",
+          "extension",
+          "md5",
+          "pilimi_torrent"
+        ]
       }
     },
     {
       "rfilename": "data/train-00004-of-00018-ea10c700bc0c6835.parquet",
       "lfs": {
         "sha256": "dc27ecd99d3245632291262d7957e579cff2a2929b8324891b3c5d2674b207d8"
+      },
+      "slim": {
+        "footer_sha256": "14aea45f2f0761e3629d76e4f619b3291bf78f476c8cf5f7e8b10502e4823cdb",
+        "columns_sha256": "c4aa2f553d84555d325d798e01dbbbe6236b37309dac4b2d7540a21fd5480e77",
+        "columns": [
+          "zlibrary_id",
+          "title",
+          "author",
+          "year",
+          "language",
+          "extension",
+          "md5",
+          "pilimi_torrent"
+        ]
       }
     },
     {
       "rfilename": "data/train-00005-of-00018-fa58b4f7bc3ec283.parquet",
       "lfs": {
         "sha256": "e44756886570f26764a317b66345cb85166a872022d87ba1aafe89750dc1d350"
+      },
+      "slim": {
+        "footer_sha256": "ec337a1334fc1f4d71e25511ce81606d0b53f3307e6c8d5be7f1b843c132ebec",
+        "columns_sha256": "af3651a0f07a0c2d4c4cff9355125a60c4fb7c164ebc7baa21ac733b1229cad1",
+        "columns": [
+          "zlibrary_id",
+          "title",
+          "author",
+          "year",
+          "language",
+          "extension",
+          "md5",
+          "pilimi_torrent"
+        ]
       }
     },
     {
       "rfilename": "data/train-00006-of-00018-ed59a37788bfedc5.parquet",
       "lfs": {
         "sha256": "47505e79575f144f45eefeae30e882fcd08e0d58841aadf397911072c6cf8971"
+      },
+      "slim": {
+        "footer_sha256": "b0fd26eb65874635558a50c90297a32c3a04742406c592971561eb6224b20531",
+        "columns_sha256": "80bd2b899a77b97bfb896547c1ea99bd0b1e2c7c338aee017d32e5b9c82f81b0",
+        "columns": [
+          "zlibrary_id",
+          "title",
+          "author",
+          "year",
+          "language",
+          "extension",
+          "md5",
+          "pilimi_torrent"
+        ]
       }
     },
     {
       "rfilename": "data/train-00007-of-00018-e36786f5069ebd1d.parquet",
       "lfs": {
         "sha256": "7f811cfd2ae5a2d03ada29221430af4875b1602c38bae298bbde1d0885e85370"
+      },
+      "slim": {
+        "footer_sha256": "6ad62770467e125d8f2b1bcb20b348fff40b88eacfc5418a6dfa28b7070798bd",
+        "columns_sha256": "b992344fd15f1df799ecbfdca7b6e9b9d47f6efca57fa6b1a0e89db30eb9e2ca",
+        "columns": [
+          "zlibrary_id",
+          "title",
+          "author",
+          "year",
+          "language",
+          "extension",
+          "md5",
+          "pilimi_torrent"
+        ]
       }
     },
     {
       "rfilename": "data/train-00008-of-00018-91a3071dc8471e38.parquet",
       "lfs": {
         "sha256": "2ae0a906abe3ec0538f70f7948556800ecb264160b9bfe338c592a3cd36a96e2"
+      },
+      "slim": {
+        "footer_sha256": "86f8277f72ad53204de20b02841768b62f0e7535a57e7d158dba77adc37bd8e5",
+        "columns_sha256": "8f3dc48e14e622e0010ce7448ac2327c99f64be93b958bc01ffeb089da619c21",
+        "columns": [
+          "zlibrary_id",
+          "title",
+          "author",
+          "year",
+          "language",
+          "extension",
+          "md5",
+          "pilimi_torrent"
+        ]
       }
     },
     {
       "rfilename": "data/train-00009-of-00018-0b5b1757686f33bd.parquet",
       "lfs": {
         "sha256": "1ee01c5c8864d43a1393eca3adc49fc16639b1ccadf88366c0cec1d035d2ac40"
+      },
+      "slim": {
+        "footer_sha256": "0bb4efeed2e374b3525531ec5085d177198984e7b0a3070ea6e210b0876f96db",
+        "columns_sha256": "43f4cfa63522d9637be59eb0ae5bb8756fa7f8407d4d304ec9951b64a0483bfa",
+        "columns": [
+          "zlibrary_id",
+          "title",
+          "author",
+          "year",
+          "language",
+          "extension",
+          "md5",
+          "pilimi_torrent"
+        ]
       }
     },
     {
       "rfilename": "data/train-00010-of-00018-23cd38004aa9fe5e.parquet",
       "lfs": {
         "sha256": "500159efccc2fe74ec365f244843c92d2eb9d81b68dc7dacab7c390e4363f2cf"
+      },
+      "slim": {
+        "footer_sha256": "1679b9b2026f49d784ff9680c2639d8ba9266d7377e57b5a9ed76834e829ebf2",
+        "columns_sha256": "4bcba4753a98e21cd5d8da9f90a863f102deb4f0eae0d39bb86b6b51295a90e5",
+        "columns": [
+          "zlibrary_id",
+          "title",
+          "author",
+          "year",
+          "language",
+          "extension",
+          "md5",
+          "pilimi_torrent"
+        ]
       }
     },
     {
       "rfilename": "data/train-00011-of-00018-f0423707a2f379dd.parquet",
       "lfs": {
         "sha256": "b1046096da29e2aff76a45951bbc96bfeff2f1029aa425823e99e7f4a583927a"
+      },
+      "slim": {
+        "footer_sha256": "dc2eb8a774182376f61e91788ee598ee608acf99895dacbdc721e2a06932b652",
+        "columns_sha256": "e5c024de1b016a770d21674d4b4573bc3b595fffa9e7376b7369aabfc60da186",
+        "columns": [
+          "zlibrary_id",
+          "title",
+          "author",
+          "year",
+          "language",
+          "extension",
+          "md5",
+          "pilimi_torrent"
+        ]
       }
     },
     {
       "rfilename": "data/train-00012-of-00018-3541a214f73c36cf.parquet",
       "lfs": {
         "sha256": "60b3d2c0ee333db27437ab87d8c8b6cb1b9a5dcd378e0d30d2cf546fe6084667"
+      },
+      "slim": {
+        "footer_sha256": "dd456dbf188fdfc4b618b1cef5f24ac4ea855b97b1619020dcb47f391e134aa1",
+        "columns_sha256": "5901faecd7eb63fc93d9a88aed94e905cd38e50d11b12b794509d99ed8cfea53",
+        "columns": [
+          "zlibrary_id",
+          "title",
+          "author",
+          "year",
+          "language",
+          "extension",
+          "md5",
+          "pilimi_torrent"
+        ]
       }
     },
     {
       "rfilename": "data/train-00013-of-00018-94ea5b888df94a3e.parquet",
       "lfs": {
         "sha256": "e851a1ef375b8a71fd39563cd733b3fc619a3ddaf5e9589abe7a9e4cc3e3e24f"
+      },
+      "slim": {
+        "footer_sha256": "ba4182f8027ded5c9831f400c0892fc4f7cb26152b9d89ea9e0d80802ff2377a",
+        "columns_sha256": "e3183937991b7e3b5acc6ff649d4a47128d62c761161a0fbe5c69b0df88c0267",
+        "columns": [
+          "zlibrary_id",
+          "title",
+          "author",
+          "year",
+          "language",
+          "extension",
+          "md5",
+          "pilimi_torrent"
+        ]
       }
     },
     {
       "rfilename": "data/train-00014-of-00018-ff19e1d3c674dce3.parquet",
       "lfs": {
         "sha256": "5242e4917d79406d4a57dacb93874b8931051fe114901f55aee61cc67ca02c7f"
+      },
+      "slim": {
+        "footer_sha256": "4454d9446113d4d9b98fe33eedd551c1553f0e0d9bf7f6577e60467d6ed254b5",
+        "columns_sha256": "955dbff30cb2a54b0a4f7194193a77394ef288ea993acd5c805ca6f97f2148a5",
+        "columns": [
+          "zlibrary_id",
+          "title",
+          "author",
+          "year",
+          "language",
+          "extension",
+          "md5",
+          "pilimi_torrent"
+        ]
       }
     },
     {
       "rfilename": "data/train-00015-of-00018-dd633849fdd8070c.parquet",
       "lfs": {
         "sha256": "048cdf4b90fcad0142968b56defe7ed43a26b27d2f828882173109da14912938"
+      },
+      "slim": {
+        "footer_sha256": "39bec8d7999bfcc35d2d67c95912c292f78823da07c24d3322ba0d8bd8ee4861",
+        "columns_sha256": "7ad0b9a7839ff95129d74a6da2e4cc362e9d4b445e21861ff4e619cdb0ef0aff",
+        "columns": [
+          "zlibrary_id",
+          "title",
+          "author",
+          "year",
+          "language",
+          "extension",
+          "md5",
+          "pilimi_torrent"
+        ]
       }
     },
     {
       "rfilename": "data/train-00016-of-00018-cb1438e48baf670a.parquet",
       "lfs": {
         "sha256": "90d4903cb35e4f9fd5ddb9542ed57d046c8c4e18df5e76af09c200862921fe83"
+      },
+      "slim": {
+        "footer_sha256": "a624f7752e01e7f57bb5444877cb50ed49c95db09edd053093c941b607db0403",
+        "columns_sha256": "778ae95a71eb67532b0e53854b76579fcd3224ff45485eed96f01f84c9a1a146",
+        "columns": [
+          "zlibrary_id",
+          "title",
+          "author",
+          "year",
+          "language",
+          "extension",
+          "md5",
+          "pilimi_torrent"
+        ]
       }
     },
     {
       "rfilename": "data/train-00017-of-00018-b2b51d65a0cfde19.parquet",
       "lfs": {
         "sha256": "858089c6992df6962bfb05cef701558ba6fe4360dea77c0b63953ea7a7a79c5e"
+      },
+      "slim": {
+        "footer_sha256": "2b3d0291081995a5d630e01495f43156292825a000434b7ba0430f1b2daea9c3",
+        "columns_sha256": "01003ee8e0bc1f4ea27fcd6e6110f89f6096d9e572f65356e820a1b306a2adcc",
+        "columns": [
+          "zlibrary_id",
+          "title",
+          "author",
+          "year",
+          "language",
+          "extension",
+          "md5",
+          "pilimi_torrent"
+        ]
       }
     }
   ]

@@ -16,7 +16,7 @@ cd swarmholler
 
 That asks OpenAlex where to find the [corner.py paper](https://doi.org/10.21105/joss.00024) and saves a PDF in `downloads/`.
 
-To try offline search, build the starter catalog. Our first build put 11.86 million records in a 1.71 GiB SQLite file. Allow about 11 GiB free during the build, including 4.5 GB of metadata downloaded over HTTPS.
+To try offline search, build the starter catalog. Our first build put 11.86 million records in a 1.71 GiB SQLite file. Allow about 7 GiB free during the build. `fetch.py` downloads about 1 GB over HTTPS: only the pinned column chunks the importers read, out of 4.46 GB of Parquet. Pass `--full` to keep every column.
 
 ```sh
 python3 -m venv .venv

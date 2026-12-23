@@ -14,7 +14,9 @@ python3 -m venv .venv
 ./swarmholler --open
 ```
 
-This first example checks 18 Parquet files against their SHA-256 hashes and combines [Z-Library records through August 2022](https://huggingface.co/datasets/P1ayer-1/annas-archive-index) with the [current Project Gutenberg text catalog](https://www.gutenberg.org/cache/epub/feeds/pg_catalog.csv.gz). Allow 11 GiB free for the build. The first build produced 11,861,671 records and a 1.71 GiB database. Retain the Parquet inputs for release mapping. Build updates in a fresh directory.
+This first example fetches 18 Parquet files and combines [Z-Library records through August 2022](https://huggingface.co/datasets/P1ayer-1/annas-archive-index) with the [current Project Gutenberg text catalog](https://www.gutenberg.org/cache/epub/feeds/pg_catalog.csv.gz). Allow 7 GiB free for the build. The first build produced 11,861,671 records and a 1.71 GiB database. Retain the Parquet inputs for release mapping. Build updates in a fresh directory.
+
+The importers read 8 of the 22 columns. By default `fetch.py` downloads only the footer and those column chunks, about 1.02 of 4.46 GB, and writes them at their original offsets in sparse files. DuckDB reads them like the originals. Each file has two SHA-256 pins in `source.json`: one for the footer, checked before parsing, and one for the selected chunks. `python3 slim_fetch.py pin` derives them from a full download checked against the published file hash. A full copy passes the same pins. Use `fetch.py --full` to keep descriptions, covers and other columns. On a filesystem without sparse files, such as FAT or exFAT, the skipped columns take space as zeros.
 
 ## Search the hosted snapshot
 
