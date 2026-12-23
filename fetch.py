@@ -3,10 +3,16 @@ import hashlib
 import json
 import shutil
 import subprocess
+import sys
 from pathlib import Path
+
+import slim_fetch
 
 meta = json.loads(Path("source.json").read_text())
 files = [f for f in meta["siblings"] if f["rfilename"].endswith(".parquet")]
+# By default fetch only the pinned column chunks the importers read.
+# --full keeps every column, for example to explore descriptions.
+FULL = "--full" in sys.argv
 
 
 def fetch(f):
@@ -14,7 +20,20 @@ def fetch(f):
     path = Path(name)
     path.parent.mkdir(exist_ok=True)
     tmp = path.with_suffix(".part")
-    if not path.exists():
+    slim = "slim" in f and not FULL
+    if not path.exists() and slim:
+        if shutil.disk_usage(".").free < 2 * 1024**3:
+            raise RuntimeError("Low disk space")
+        # Three files run at once, so keep total connections near 16.
+        slim_fetch.fetch(meta, f, path, workers=6)
+        st = path.stat()
+        if st.st_blocks * 512 > 0.9 * st.st_size:
+            print(
+                "warning: this filesystem stored skipped columns as zeros;"
+                " slim fetch saved bandwidth but not disk space",
+                file=sys.stderr,
+            )
+    elif not path.exists():
         if shutil.disk_usage(".").free < 6 * 1024**3:
             raise RuntimeError("Low disk space")
         url = f"https://huggingface.co/datasets/P1ayer-1/annas-archive-index/resolve/{meta['sha']}/{name}"
@@ -22,9 +41,14 @@ def fetch(f):
             ["curl", "-fsSL", "--retry", "3", "--max-time", "420", "-o", tmp, url],
             check=True,
         )
-    with (path if path.exists() else tmp).open("rb") as stream:
-        if hashlib.file_digest(stream, "sha256").hexdigest() != f["lfs"]["sha256"]:
-            raise ValueError(name)
+    target = path if path.exists() else tmp
+    if "slim" in f:
+        # Holds for slim and full copies: it covers every byte the importers read.
+        slim_fetch.verify(target, f["slim"])
+    else:
+        with target.open("rb") as stream:
+            if hashlib.file_digest(stream, "sha256").hexdigest() != f["lfs"]["sha256"]:
+                raise ValueError(name)
     if not path.exists():
         tmp.rename(path)
     print("verified", name, flush=True)
