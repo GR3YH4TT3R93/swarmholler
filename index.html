@@ -283,6 +283,12 @@
         "The arXiv metadata snapshot is local. Abstracts and PDFs open on arxiv.org.",
         ["Attention is all you need", "Quantum gravity", "Graph isomorphism"],
       ],
+      chinese: [
+        "Zhihu + Xiaohongshu",
+        "Question or note text, in Chinese",
+        "Zhihu questions through October 2026 and a small Xiaohongshu sample. Search is local. Links open on the original site.",
+        ["数学", "黎曼猜想", "护肤"],
+      ],
     };
     let catalog = "books";
     $("#coverage").ontoggle = async () => {
@@ -425,7 +431,8 @@
             .replace(/<\/?(?:sub|sup|i|b|em|strong|italic)\s*\/?>/gi, "")
             .replace(/\s+/g, " ");
           add(a, "h2", title);
-          add(a, "div", r.author || "Unknown author");
+          if (r.author || !["zhihu", "xiaohongshu"].includes(r.format))
+            add(a, "div", r.author || "Unknown author");
           let info = add(a, "section", "");
           add(
             info,

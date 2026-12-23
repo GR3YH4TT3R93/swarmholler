@@ -53,7 +53,9 @@ def report():
         with closing(
             sqlite3.connect(federation.DATABASES[k].as_uri() + "?mode=ro", uri=True)
         ) as db:
-            table = "papers" if k in ("arxiv", "iacr") else "books"
+            table = {"arxiv": "papers", "iacr": "papers", "chinese": "posts"}.get(
+                k, "books"
+            )
             data[k] = db.execute(f"SELECT count(*) FROM {table}").fetchone()[0]
     shards = {}
     for file in native_aa.databases():

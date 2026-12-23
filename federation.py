@@ -16,6 +16,7 @@ LOCAL = {
     "zlib3": "zlib3",
     "iacr": "papers",
     "arxiv": "arxiv_index",
+    "chinese": "chinese_web",
 }
 DATABASES = {
     k: ROOT / (("arxiv" if k == "arxiv" else v) + ".db") for k, v in LOCAL.items()

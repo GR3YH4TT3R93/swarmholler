@@ -16,7 +16,7 @@ cd swarmholler
 
 That asks OpenAlex where to find the [corner.py paper](https://doi.org/10.21105/joss.00024) and saves a PDF in `downloads/`.
 
-To try offline search, build the starter catalog. Our first build put 11.86 million records in a 1.71 GiB SQLite file. Allow about 7 GiB free during the build. `fetch.py` downloads about 1 GB over HTTPS: only the pinned column chunks the importers read, out of 4.46 GB of Parquet. Pass `--full` to keep every column.
+To try offline search, build the starter catalog. Our first build put 11.86 million records in a 1.71 GiB SQLite file. Allow about 7 GiB free during the build. `fetch.py` downloads about 1 GB over HTTPS, which is the part of the 4.46 GB snapshot that search needs. For a complete archival copy, run `fetch.py --full`.
 
 ```sh
 python3 -m venv .venv
@@ -46,7 +46,7 @@ A catalog hit can outlive every seed. The hash tells you whether you got the exp
 | Search Anna’s February 2026 snapshot without building an index | [Optional online search via Scry](GUIDE.md#search-the-hosted-snapshot). Requires a key and sends your query to Scry. |
 | Add LibGen, Sci-Hub DOI lookups and book-to-torrent mappings | [Selected tables from Anna’s export](GUIDE.md#import-annas-archive-metadata), about 1.73 GiB compressed |
 | Search the original book and journal indexes locally | [Import one shard at a time](GUIDE.md#expand-the-local-search-index). The 24 compressed shards take about 260 GB. Leave room for the SQLite indexes too. |
-| Add arXiv, IACR ePrint or SciMag | [Other indexes](GUIDE.md#other-indexes) |
+| Add arXiv, IACR ePrint, SciMag, or Zhihu and Xiaohongshu | [Other indexes](GUIDE.md#other-indexes) |
 | Inspect a manifest or retrieve a file | [Download commands and privacy notes](GUIDE.md#save-a-file) |
 
 Open **Local index coverage** in the browser or run `python3 inventory.py` to see what’s actually on your machine. The collections overlap. Adding up their row counts will give you an impressively wrong answer.

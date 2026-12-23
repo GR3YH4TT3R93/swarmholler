@@ -16,7 +16,9 @@ python3 -m venv .venv
 
 This first example fetches 18 Parquet files and combines [Z-Library records through August 2022](https://huggingface.co/datasets/P1ayer-1/annas-archive-index) with the [current Project Gutenberg text catalog](https://www.gutenberg.org/cache/epub/feeds/pg_catalog.csv.gz). Allow 7 GiB free for the build. The first build produced 11,861,671 records and a 1.71 GiB database. Retain the Parquet inputs for release mapping. Build updates in a fresh directory.
 
-The importers read 8 of the 22 columns. By default `fetch.py` downloads only the footer and those column chunks, about 1.02 of 4.46 GB, and writes them at their original offsets in sparse files. DuckDB reads them like the originals. Each file has two SHA-256 pins in `source.json`: one for the footer, checked before parsing, and one for the selected chunks. `python3 slim_fetch.py pin` derives them from a full download checked against the published file hash. A full copy passes the same pins. Use `fetch.py --full` to keep descriptions, covers and other columns. On a filesystem without sparse files, such as FAT or exFAT, the skipped columns take space as zeros.
+The build also repairs titles and authors in 6,187 records whose UTF-8, Chinese or Russian bytes were decoded as Latin-1 in the snapshot. See [text_repair.py](text_repair.py). To pick this up in an existing catalog, move `swarmholler.db` aside and run `build.py` again.
+
+The importers read 8 of the 22 columns. By default `fetch.py` downloads only the footer and those column chunks, about 1.02 of 4.46 GB, and writes them at their original offsets in sparse files. DuckDB reads them like the originals. Each file has two SHA-256 pins in `source.json`: one for the footer, checked before parsing, and one for the selected chunks. `python3 slim_fetch.py pin` derives them from a full download checked against the published file hash. A full copy passes the same pins. Use `fetch.py --full` to keep descriptions, covers and other columns. It checks each whole file against the published SHA-256. On a filesystem without sparse files, such as FAT or exFAT, the skipped columns take space as zeros.
 
 ## Search the hosted snapshot
 
@@ -71,6 +73,7 @@ The last command starts the full run. It alternates between 12 journal and 12 ge
 | `python3 scimag.py build` | [April 2017 SciMag metadata](https://doi.org/10.6084/m9.figshare.5231245), 64,195,945 DOI-to-ID and MD5 candidates. Requires xz. The verified input is 5.18 GB and the index is 2.05 GB. |
 | `.venv/bin/python arxiv_index.py build` | [October 2026 arXiv metadata](https://huggingface.co/datasets/librarian-bots/arxiv-metadata-snapshot), 3,224,542 distinct IDs with links to the abstract and PDF. |
 | `python3 papers.py build --mirror PATH` | An existing IACR ePrint mirror. Expects the latest .git/eprint/YYYY-MM-DD/live.jsonl or an explicit --live PATH with id, title, creators and optional local relative path. |
+| `.venv/bin/python chinese_web.py build` | 2,198,612 [Zhihu questions](https://huggingface.co/datasets/KrisTHL181/zhihu-qa) through October 2026 (ODC-BY) and a [Xiaohongshu sample](https://huggingface.co/datasets/FreshCrawl/rednote-xiaohongshu-notes) of 10,427 notes from September 2026, for research and educational use. Downloads 425 MB and builds a 1.04 GB index. Searches titles and the first 500 characters of text. Answers and author names are not indexed. |
 | `python3 gather_manifests.py aa-index/torrents.json --limit 18` | Fetch and verify a batch of archived manifests, then index their MD5 filenames. |
 | `python3 archive_map.py import aa-index/torrents.json DIRECTORY` | Index locally held manifests that match the inventory. |
 
@@ -93,6 +96,8 @@ python3 mirror_manifests.py
 ```
 
 ## Save a file
+
+To use your own BitTorrent client, open **Release details** under a mapped result for a magnet link or the .torrent file. The magnet covers the whole release, so select the file you want in your client.
 
 Use the browser’s save buttons or supply exact IDs from JSON results. Use files you have permission to download. By default files go in the downloads folder beside the program. Set --output-dir for a different location.
 
