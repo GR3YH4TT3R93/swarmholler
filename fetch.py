@@ -42,13 +42,15 @@ def fetch(f):
             check=True,
         )
     target = path if path.exists() else tmp
-    if "slim" in f:
+    if "slim" in f and not FULL:
         # Holds for slim and full copies: it covers every byte the importers read.
         slim_fetch.verify(target, f["slim"])
     else:
         with target.open("rb") as stream:
             if hashlib.file_digest(stream, "sha256").hexdigest() != f["lfs"]["sha256"]:
-                raise ValueError(name)
+                raise ValueError(
+                    f"{name} is not a complete copy. Move it aside to fetch it again."
+                )
     if not path.exists():
         tmp.rename(path)
     print("verified", name, flush=True)

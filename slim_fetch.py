@@ -19,6 +19,7 @@ import hashlib
 import http.client
 import json
 import os
+import struct
 import sys
 import threading
 import urllib.parse
@@ -193,6 +194,29 @@ def coalesce(spans, gap=GAP):
     return [tuple(s) for s in merged]
 
 
+def punch_holes(fd, size, spans):
+    """Free the skipped ranges on macOS. Linux leaves them unallocated already.
+
+    APFS allocates space around small scattered writes, which would otherwise
+    double the size on disk.
+    """
+    if sys.platform != "darwin":
+        return
+    import fcntl
+
+    block = os.fstat(fd).st_blksize
+    pos = 0
+    for start, end in [*spans, (size, size)]:
+        first, last = -(-pos // block) * block, start // block * block
+        if last > first:
+            hole = struct.pack("=IIqq", 0, 0, first, last - first)
+            try:
+                fcntl.fcntl(fd, 99, hole)  # F_PUNCHHOLE
+            except OSError:
+                return  # Not APFS. The file is still correct, only larger.
+        pos = end
+
+
 def fetch(meta, f, path, workers=16):
     """Write a verified sparse copy of one Parquet file to path."""
     pin = f["slim"]
@@ -204,7 +228,7 @@ def fetch(meta, f, path, workers=16):
     if hashlib.sha256(footer).hexdigest() != pin["footer_sha256"]:
         raise ValueError(f"Footer hash mismatch for {f['rfilename']}")
     part = path.with_suffix(".part")
-    with part.open("wb") as out:
+    with part.open("w+b") as out:
         out.truncate(size)
         os.pwrite(out.fileno(), footer, start)
         out.flush()
@@ -218,6 +242,8 @@ def fetch(meta, f, path, workers=16):
         with ThreadPoolExecutor(workers) as pool:
             for n in pool.map(one, coalesce(spans)):
                 fetched += n
+        os.fsync(out.fileno())
+        punch_holes(out.fileno(), size, [*coalesce(spans), (start, size)])
     verify(part, pin)
     part.rename(path)
     return fetched + len(footer) + 8
